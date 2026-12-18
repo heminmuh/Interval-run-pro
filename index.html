@@ -865,6 +865,7 @@ function openSummaryModal(data){
 function closeSummaryModal(){ summaryModal.classList.remove('open'); }
 
 function onGpsPoint(latitude,longitude,accuracy,timestamp){
+  if(isRunning&&Date.now()-lastTickTime>=1000){ try{ tick(); }catch(e){} }
   if(accuracy>40){ gpsStatusBadge.textContent=`Sinyal Lemah (±${Math.round(accuracy)}m)`; return; }
   gpsStatusBadge.textContent=`GPS Akurat (±${Math.round(accuracy)}m)`;
   if(!isRunning) return;
@@ -929,6 +930,13 @@ document.addEventListener('visibilitychange',()=>{
     hiddenSince=0;
   }
 });
+function reviveTimer(){
+  if(!isRunning) return;
+  clearInterval(timerId); timerId=setInterval(tick,250); try{ tick(); }catch(e){}
+}
+['focus','resume','pageshow'].forEach(ev=>window.addEventListener(ev,reviveTimer));
+document.addEventListener('resume',reviveTimer);
+setInterval(()=>{ if(isRunning&&Date.now()-lastTickTime>3000) reviveTimer(); },2000);
 function setLock(on){
   const el=document.getElementById('lockScreen');
   el.style.display=on?'flex':'none';
