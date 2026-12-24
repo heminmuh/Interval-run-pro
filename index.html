@@ -13,9 +13,34 @@
   <link rel="icon" id="faviconLink" type="image/png" />
   <link rel="apple-touch-icon" id="appleIconLink" />
   <link rel="manifest" id="manifestLink" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-:root{--bg:#f7f7fa;--card:#fff;--surface:#f2f2f5;--text:#242428;--muted:#6d6d78;--border:#dfdfe8;--btn-sec:#e9e9ee;--orange:#fc5200;--idle:var(--orange);--run:var(--orange);--walk:#242428;--done:var(--orange);--accent:var(--orange);--badge-text:#fff}
-    body.outdoor{--bg:#000;--card:#111;--surface:#1b1b1d;--text:#fff;--muted:#9a9aa2;--border:#2b2b2f;--btn-sec:#242428;--walk:#fff}
+    :root {
+      --bg: #f7f7fa;
+      --card: #fff;
+      --surface: #f2f2f5;
+      --text: #242428;
+      --muted: #6d6d78;
+      --border: #dfdfe8;
+      --btn-sec: #e9e9ee;
+      --orange: #fc5200;
+      --idle: var(--orange);
+      --run: var(--orange);
+      --walk: #242428;
+      --done: var(--orange);
+      --accent: var(--orange);
+      --badge-text: #fff;
+    }
+    body.outdoor {
+      --bg: #000;
+      --card: #111;
+      --surface: #1b1b1d;
+      --text: #fff;
+      --muted: #9a9aa2;
+      --border: #2b2b2f;
+      --btn-sec: #242428;
+      --walk: #fff;
+    }
     * {
       box-sizing: border-box;
       margin: 0;
@@ -23,7 +48,6 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
-
     body {
       background-color: var(--bg);
       color: var(--text);
@@ -33,61 +57,289 @@
       padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
       transition: background-color 0.25s ease, color 0.25s ease;
     }
-
     .container {
       width: 100%;
       max-width: 450px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
+    }
+    .hero { text-align: center; }
+    .ring {
+      position: relative;
+      width: 220px;
+      aspect-ratio: 1;
+      margin: 0 auto;
+    }
+    .ring svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+    .ring circle { fill: none; stroke-width: 5; }
+    .ring .track { stroke: var(--btn-sec); }
+    #ringFill {
+      stroke: var(--accent);
+      stroke-linecap: round;
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      opacity: 0;
+      transition: stroke-dashoffset 0.8s linear, stroke 0.3s;
+    }
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .phase-badge {
+      background: none;
+      color: var(--accent);
+      font-size: 0.9rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .main-time {
+      font-size: 3.2rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      margin: 6px 0;
+    }
+    .sub {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .sub strong { color: var(--text); }
+    .gps-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .metric-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+    }
+    .metric-value {
+      font-size: 1.8rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      color: var(--text);
+    }
+    .metric-unit {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .gps-pill {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    #cycleInfo, .elapsed { display: none; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .btn {
+      border: none;
+      border-radius: 14px;
+      padding: 15px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.2s ease;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--badge-text);
+      grid-column: span 2;
+      font-size: 1.1rem;
+    }
+    .btn-secondary { background: var(--btn-sec); color: var(--text); }
+    .btn-danger { background: var(--btn-sec); color: var(--muted); }
+    .btn-finish-early {
+      background: #15803d;
+      color: #fff;
+      grid-column: span 2;
+      display: none;
+    }
+    .util-row {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 8px;
+    }
+    .util-row .btn {
+      padding: 12px 10px;
+      font-size: 0.86rem;
+      background: var(--btn-sec);
+      color: var(--text);
+    }
+    .util-row .btn.active {
+      background: var(--accent);
+      color: var(--badge-text);
     }
 
+    /* ===== Panel Peta Live ===== */
+    .map-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 10px;
+      display: none;
+    }
+    .map-card.open { display: block; }
+    .map-shell {
+      position: relative;
+      width: 100%;
+      height: 250px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--surface);
+      isolation: isolate;
+      z-index: 1;
+    }
+    .map-canvas-box, .map-fallback-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .map-fallback-canvas { display: none; }
+    .map-recenter-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 500;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+    .map-recenter-btn.locked {
+      background: var(--orange);
+      color: #fff;
+      border-color: var(--orange);
+    }
+    .map-legend-overlay {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      z-index: 500;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.88);
+      color: #18181b;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+    }
+    body.outdoor .map-legend-overlay {
+      background: rgba(17, 17, 17, 0.85);
+      color: #f4f4f5;
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+    .leg-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    .leg-run { background: #fc5200; }
+    .leg-walk { background: #242428; }
+    body.outdoor .leg-walk { background: #ffffff; }
+    .map-offline-tag {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 500;
+      display: none;
+      background: rgba(0, 0, 0, 0.72);
+      color: #f4f4f5;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+    body.outdoor .leaflet-bar a {
+      background: #1b1b1d;
+      color: #fff;
+      border-color: #2b2b2f;
+    }
+    body.outdoor .leaflet-control-attribution {
+      background: rgba(0, 0, 0, 0.65);
+      color: #9a9aa2;
+      font-size: 9px;
+    }
+    body.outdoor .leaflet-control-attribution a { color: #d4d4d8; }
+    .leaflet-control-attribution { font-size: 9px; }
+
+    .bottom {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 8px;
+    }
     .card {
       background: var(--card);
       border-radius: 22px;
       padding: 20px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
-      border: 2px solid var(--border);
+      border: 1px solid var(--border);
     }
-
     .top-bar {
       display: flex;
       flex-direction: column;
       gap: 10px;
-      margin-bottom: 16px;
     }
-
     .title-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
     }
-
     .title-row h1 {
       font-size: 1.2rem;
       font-weight: 800;
       letter-spacing: 0.3px;
       line-height: 1.1;
     }
-
-    .gps-pill {
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: var(--muted);
-      background: var(--surface);
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      white-space: nowrap;
-    }
-
     .quick-toggles {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 6px;
     }
-
     .chip-btn {
       background: var(--btn-sec);
       color: var(--text);
@@ -99,197 +351,29 @@
       cursor: pointer;
       text-align: center;
     }
-
     .chip-btn.active {
       background: var(--accent);
       color: var(--badge-text);
       border-color: var(--accent);
     }
-
-    .chip-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    .timer-box {
-      background: var(--surface);
-      border-radius: 18px;
-      padding: 20px 16px;
-      text-align: center;
-      border: 3px solid var(--accent);
-      transition: border-color 0.3s ease;
-    }
-
-    .phase-badge {
-      display: inline-block;
-      padding: 6px 18px;
-      border-radius: 999px;
-      font-size: 0.9rem;
-      font-weight: 800;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      background-color: var(--accent);
-      color: var(--badge-text);
-      margin-bottom: 10px;
-    }
-
-    .main-time {
-      font-size: 4.3rem;
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-      margin: 6px 0;
-    }
-
-    .cycle-info {
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: var(--muted);
-      margin-top: 8px;
-    }
-
-    .gps-metrics {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 16px;
-      padding-top: 14px;
-      border-top: 1px solid var(--border);
-    }
-
-    .metric-box {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 8px;
-    }
-
-    .metric-label {
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-
-    .metric-value {
-      font-size: 1.45rem;
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-      color: var(--text);
-    }
-
-    .metric-unit {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--muted);
-    }
-
-    .target-section {
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px solid var(--border);
-    }
-
-    .target-labels {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-bottom: 6px;
-    }
-
-    .target-labels strong {
-      color: var(--text);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .progress-track {
-      width: 100%;
-      height: 11px;
-      background: var(--btn-sec);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      background: var(--accent);
-      transition: width 0.3s linear;
-    }
-
-    .controls {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 16px;
-    }
-
-    .btn {
-      border: none;
-      border-radius: 14px;
-      padding: 15px;
-      font-size: 1rem;
-      font-weight: 800;
-      cursor: pointer;
-      transition: transform 0.1s ease, opacity 0.2s ease;
-    }
-
-    .btn:active:not(:disabled) {
-      transform: scale(0.97);
-    }
-
-    .btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: var(--badge-text);
-      grid-column: span 2;
-      font-size: 1.1rem;
-    }
-
-    .btn-secondary {
-      background: var(--btn-sec);
-      color: var(--text);
-    }
-
-    .btn-danger {
-      background: rgba(239, 68, 68, 0.18);
-      color: #ef4444;
-    }
-
-    .btn-finish-early {
-      background: rgba(34, 197, 94, 0.2);
-      color: var(--done);
-      border: 1.5px solid var(--done);
-      grid-column: span 2;
-      display: none;
-    }
-
+    .chip-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .section-title {
-      font-size: 0.85rem;
+      font-size: 0.78rem;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.8px;
+      letter-spacing: 1.6px;
       color: var(--muted);
       margin-bottom: 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
-
     .presets {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
-      margin-bottom: 16px;
     }
-
     .preset-btn {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -299,78 +383,48 @@
       text-align: left;
       cursor: pointer;
     }
-
-    .preset-btn:hover:not(:disabled) {
-      border-color: var(--accent);
-    }
-
-    .preset-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .preset-btn strong {
-      display: block;
-      font-size: 0.88rem;
-      margin-bottom: 2px;
-    }
-
-    .preset-btn span {
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-
+    .preset-btn:hover:not(:disabled) { border-color: var(--accent); }
+    .preset-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .preset-btn strong { display: block; font-size: 0.88rem; margin-bottom: 2px; }
+    .preset-btn span { font-size: 0.74rem; color: var(--muted); }
     .settings-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
     }
-
     .input-group {
       background: var(--surface);
       padding: 10px 12px;
       border-radius: 12px;
       border: 1px solid var(--border);
     }
-
     .input-group.full {
       grid-column: span 2;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
-
     .input-group label {
       display: block;
-      font-size: 0.76rem;
-      font-weight: 600;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
       color: var(--muted);
       margin-bottom: 4px;
     }
-
-    .input-group.full label {
-      margin-bottom: 0;
-    }
-
+    .input-group.full label { margin-bottom: 0; }
     .input-group input {
       width: 100%;
       background: transparent;
       border: none;
       color: var(--text);
-      font-size: 1.25rem;
+      font-size: 1.7rem;
       font-weight: 800;
       outline: none;
     }
-
-    .input-group.full input {
-      width: 90px;
-      text-align: right;
-    }
-
-    .input-group input:disabled {
-      opacity: 0.5;
-    }
-
+    .input-group.full input { width: 92px; text-align: right; }
+    .input-group input:disabled { opacity: 0.5; }
     .total-preview {
       margin-top: 12px;
       text-align: center;
@@ -378,15 +432,13 @@
       color: var(--muted);
       font-weight: 600;
     }
-
     .history-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 240px;
+      max-height: 260px;
       overflow-y: auto;
     }
-
     .history-item {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -399,17 +451,8 @@
       font-size: 0.84rem;
       cursor: pointer;
     }
-
-    .history-item strong {
-      display: block;
-      font-size: 0.9rem;
-    }
-
-    .history-item span {
-      color: var(--muted);
-      font-size: 0.76rem;
-    }
-
+    .history-item strong { display: block; font-size: 0.9rem; }
+    .history-item span { color: var(--muted); font-size: 0.75rem; }
     .history-badges {
       display: flex;
       flex-direction: column;
@@ -417,37 +460,33 @@
       gap: 4px;
       flex-shrink: 0;
     }
-
     .history-badge {
-      background: rgba(34, 197, 94, 0.18);
-      color: #22c55e;
+      background: var(--btn-sec);
+      color: var(--text);
       font-weight: 800;
       padding: 3px 9px;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 0.73rem;
+      white-space: nowrap;
     }
-
-    .history-badge.gps {
-      background: rgba(6, 182, 212, 0.18);
-      color: #ffffff;
+    .history-badge.route-tag {
+      background: rgba(252, 82, 0, 0.16);
+      color: #fc5200;
     }
-
     .clear-link {
       background: none;
       border: none;
-      color: #ef4444;
-      font-size: 0.76rem;
+      color: var(--muted);
+      font-size: 0.74rem;
       font-weight: 700;
       cursor: pointer;
     }
-
     .empty-history {
       text-align: center;
       color: var(--muted);
       font-size: 0.84rem;
       padding: 12px 0;
     }
-
     .app-credit {
       text-align: center;
       font-size: 0.75rem;
@@ -458,272 +497,333 @@
       opacity: 0.8;
     }
 
+    /* ===== Summary Modal & Rute ===== */
     .summary-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.82);
+      background: rgba(0, 0, 0, 0.92);
       backdrop-filter: blur(6px);
       display: none;
       justify-content: center;
       align-items: center;
-      padding: 16px;
+      padding: 14px;
       z-index: 999;
+      overflow-y: auto;
     }
-
-    .summary-overlay.open {
-      display: flex;
-    }
-
+    .summary-overlay.open { display: flex; }
     .summary-card {
       width: 100%;
-      max-width: 410px;
+      max-width: 420px;
+      max-height: 92vh;
+      overflow-y: auto;
       background: var(--card);
       border: 2px solid var(--done);
       border-radius: 26px;
-      padding: 24px 20px;
+      padding: 20px 18px;
       text-align: center;
     }
-
     .summary-pill {
       display: inline-block;
-      background: rgba(34, 197, 94, 0.18);
+      background: rgba(252, 82, 0, 0.16);
       color: var(--done);
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 800;
       letter-spacing: 1px;
       text-transform: uppercase;
       padding: 5px 14px;
       border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .summary-card h2 { font-size: 1.38rem; font-weight: 900; margin-bottom: 2px; }
+    .summary-date { font-size: 0.78rem; color: var(--muted); font-weight: 600; margin-bottom: 12px; }
+
+    .sum-route-section {
+      display: none;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+    .sum-route-section.visible { display: block; }
+    .sum-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
       margin-bottom: 8px;
     }
-
-    .summary-card h2 {
-      font-size: 1.45rem;
-      font-weight: 900;
-      margin-bottom: 4px;
+    .sum-route-shell {
+      position: relative;
+      width: 100%;
+      height: 195px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      isolation: isolate;
+      z-index: 1;
     }
-
-    .summary-date {
-      font-size: 0.8rem;
+    #summaryMap, #summaryRouteCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #summaryRouteCanvas { display: none; }
+    .sum-route-hint {
+      font-size: 0.7rem;
       color: var(--muted);
-      font-weight: 600;
-      margin-bottom: 18px;
+      margin-top: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 2px;
     }
 
     .summary-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 14px;
+      gap: 8px;
+      margin-bottom: 10px;
     }
-
     .summary-stat {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px 10px;
+      border-radius: 14px;
+      padding: 11px 8px;
     }
-
     .summary-stat .label {
-      font-size: 0.72rem;
+      font-size: 0.68rem;
       font-weight: 700;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 4px;
+      margin-bottom: 2px;
     }
-
     .summary-stat .val {
       font-size: 1.75rem;
       font-weight: 900;
       line-height: 1.1;
+      font-variant-numeric: tabular-nums;
     }
-
-    .summary-stat .unit {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--muted);
-    }
-
+    .summary-stat .unit { font-size: 0.74rem; font-weight: 700; color: var(--muted); }
     .summary-meta {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 0.82rem;
+      padding: 8px 10px;
+      font-size: 0.78rem;
       font-weight: 600;
       color: var(--muted);
-      margin-bottom: 16px;
+      margin-bottom: 10px;
     }
-
     .summary-brand {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 700;
       color: var(--muted);
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
-
+    .export-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .export-row .btn {
+      padding: 11px 8px;
+      font-size: 0.82rem;
+    }
+    .btn-export-trans {
+      background: var(--orange);
+      color: #fff;
+    }
+    .btn-export-dark {
+      background: #18181b;
+      color: #fff;
+      border: 1px solid #3f3f46;
+    }
     .summary-actions {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      gap: 8px;
     }
+    .summary-actions .btn { padding: 12px 10px; font-size: 0.9rem; }
+    .btn-done { background: var(--done); color: var(--badge-text); }
 
-    .btn-done {
-      background: var(--done);
-      color: #fff;
+    /* ===== Preview PNG Modal (Fallback WebView) ===== */
+    .png-preview-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1500;
+      background: rgba(0, 0, 0, 0.92);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      gap: 12px;
     }
-
-    /* ===== Tampilan sporty ===== */
-    .container{gap:14px}
-    .hero{text-align:center}
-    .ring{position:relative;width:220px;aspect-ratio:1;margin:0 auto}
-    .ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
-    .ring circle{fill:none;stroke-width:5}
-    .ring .track{stroke:var(--btn-sec)}
-    #ringFill{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;opacity:0;transition:stroke-dashoffset 1s linear,stroke .3s}
-    .ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-    .phase-badge{background:none;color:var(--accent);padding:0;margin:0;font-size:.9rem;font-weight:800;letter-spacing:2px}
-    .main-time{font-size:3.2rem;margin:6px 0;line-height:1;font-weight:800}
-    .sub{font-size:.72rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
-    .sub strong{color:var(--text)}
-    .gps-metrics{border:0;padding:0;margin-top:12px}
-    .metric-box{background:none;border:0;padding:0}
-    .metric-label{font-size:.72rem;letter-spacing:1px;margin:0}
-    .metric-value{font-size:1.8rem;line-height:1.2}
-    .gps-pill{display:inline-block;background:none;border:0;text-transform:uppercase;letter-spacing:2px}
-    #cycleInfo,.elapsed{display:none}
-    .controls{margin:0}
-    .btn{font-size:1rem;font-weight:800}
-    .btn-primary{font-size:1.1rem}
-    .btn-danger{background:var(--btn-sec);color:var(--muted)}
-    .btn-finish-early{background:#15803d;color:#fff;border-color:#15803d}
-    .bottom{display:flex;flex-direction:column;gap:14px;margin-top:20px}
-    .card{box-shadow:none;border-width:1px}
-    .section-title,.input-group label{text-transform:uppercase;letter-spacing:2px}
-    .input-group input{font-size:1.8rem}
-    .summary-overlay{background:rgba(0,0,0,.92)}
-    .summary-stat .val{font-size:2.6rem}
-    .history-badge,.history-badge.gps{background:var(--btn-sec);color:var(--text)}
-    .clear-link{color:var(--muted)}
-    .btn-done{color:var(--badge-text)}
+    .png-preview-overlay.open { display: flex; }
+    .png-preview-stage {
+      max-width: 340px;
+      width: 100%;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid #333;
+      background: #111;
+    }
+    .png-preview-stage.checker {
+      background-image:
+        linear-gradient(45deg, #2b2b2f 25%, transparent 25%),
+        linear-gradient(-45deg, #2b2b2f 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #2b2b2f 75%),
+        linear-gradient(-45deg, transparent 75%, #2b2b2f 75%);
+      background-size: 18px 18px;
+      background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+      background-color: #18181b;
+    }
+    .png-preview-stage img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .png-preview-title { color: #fff; font-weight: 800; font-size: 0.95rem; }
+    .png-preview-hint { color: #a1a1aa; font-size: 0.78rem; text-align: center; max-width: 320px; }
   </style>
 </head>
 <body>
   <div class="container">
     <main class="hero">
       <div class="ring">
-        <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="45"/><circle id="ringFill" cx="50" cy="50" r="45" pathLength="100"/></svg>
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="track" cx="50" cy="50" r="45"/>
+          <circle id="ringFill" cx="50" cy="50" r="45" pathLength="100"/>
+        </svg>
         <div class="ring-center">
           <div class="phase-badge" id="phaseBadge">SIAP</div>
           <div class="main-time" id="intervalDisplay">02:00</div>
           <div class="sub" id="remainingLabelWrap"></div>
         </div>
       </div>
-        <div class="gps-metrics" id="gpsMetricsPanel">
-          <div class="metric-box">
-            <div class="metric-label">JARAK</div>
-            <div class="metric-value"><span id="distanceDisplay">0.00</span> <span class="metric-unit">km</span></div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">PACE</div>
-            <div class="metric-value"><span id="paceDisplay">--:--</span> <span class="metric-unit">/km</span></div>
-          </div>
+      <div class="gps-metrics" id="gpsMetricsPanel">
+        <div class="metric-box">
+          <div class="metric-label">JARAK</div>
+          <div class="metric-value"><span id="distanceDisplay">0.00</span> <span class="metric-unit">km</span></div>
         </div>
+        <div class="metric-box">
+          <div class="metric-label">PACE</div>
+          <div class="metric-value"><span id="paceDisplay">--:--</span> <span class="metric-unit">/km</span></div>
+        </div>
+      </div>
       <span class="gps-pill sub" id="gpsStatusBadge">GPS Siap</span>
       <div class="elapsed"><span id="elapsedTotalDisplay"></span></div>
       <div id="cycleInfo"></div>
     </main>
-      <div class="controls">
-        <button type="button" class="btn btn-primary" id="startPauseBtn">Mulai</button>
-        <button type="button" class="btn btn-secondary" id="skipBtn" disabled>Lewati Fase</button>
-        <button type="button" class="btn btn-danger" id="resetBtn">Reset</button>
-        <button type="button" class="btn btn-finish-early" id="finishEarlyBtn">Selesai & Simpan Hasil</button>
-      </div>
 
-    <button type="button" class="btn" id="lockBtn" style="background:var(--btn-sec);color:var(--text);margin-top:10px">Kunci Layar (aman di saku)</button>
-    <div class="bottom">
-    <div class="card">
-      <div class="top-bar">
-        <div class="title-row">
-          <h1>🏃 Interval Run Pro</h1>
-          
-        </div>
-        <div class="quick-toggles">
-          <button type="button" class="chip-btn active" id="voiceToggleBtn">Suara: ON</button>
-          <button type="button" class="chip-btn active" id="gpsToggleBtn">GPS: ON</button>
-          <button type="button" class="chip-btn" id="themeToggleBtn">Mode Gelap</button>
-        </div>
-      </div>
-
+    <div class="controls">
+      <button type="button" class="btn btn-primary" id="startPauseBtn">Mulai</button>
+      <button type="button" class="btn btn-secondary" id="skipBtn" disabled>Lewati Fase</button>
+      <button type="button" class="btn btn-danger" id="resetBtn">Reset</button>
+      <button type="button" class="btn btn-finish-early" id="finishEarlyBtn">Selesai & Simpan Hasil</button>
     </div>
-    <div class="card">
-      <div class="section-title">Pengaturan Waktu & Target</div>
-      <div class="settings-grid">
-        <div class="input-group">
-          <label for="runMinutes">Lari (Menit)</label>
-          <input type="number" id="runMinutes" value="2" min="0.1" step="0.5" />
+
+    <div class="util-row">
+      <button type="button" class="btn" id="toggleMapBtn">Peta Live</button>
+      <button type="button" class="btn" id="lockBtn">Kunci Layar</button>
+    </div>
+
+    <div class="map-card" id="liveMapWrap">
+      <div class="map-shell">
+        <div id="liveMap" class="map-canvas-box"></div>
+        <canvas id="liveFallbackCanvas" class="map-fallback-canvas"></canvas>
+        <span class="map-offline-tag" id="liveMapOfflineTag">Mode Offline — Siluet</span>
+        <button type="button" class="map-recenter-btn locked" id="recenterMapBtn">Ikuti</button>
+        <div class="map-legend-overlay" id="liveMapLegend">
+          <span><i class="leg-dot leg-run"></i>Lari</span>
+          <span><i class="leg-dot leg-walk"></i>Jalan</span>
         </div>
-        <div class="input-group">
-          <label for="walkMinutes">Jalan Kaki (Menit)</label>
-          <input type="number" id="walkMinutes" value="1" min="0.1" step="0.5" />
-        </div>
-        <div class="input-group full">
-          <label>Mode Target</label>
-          <div style="display:flex; gap:6px; width:55%;">
-            <button type="button" id="targetTimeBtn" class="chip-btn active" style="flex:1;">Waktu</button>
-            <button type="button" id="targetDistBtn" class="chip-btn" style="flex:1;">Jarak</button>
+      </div>
+    </div>
+
+    <div class="bottom">
+      <div class="card">
+        <div class="top-bar">
+          <div class="title-row">
+            <h1>Interval Run Pro</h1>
+          </div>
+          <div class="quick-toggles">
+            <button type="button" class="chip-btn active" id="voiceToggleBtn">Suara: ON</button>
+            <button type="button" class="chip-btn active" id="gpsToggleBtn">GPS: ON</button>
+            <button type="button" class="chip-btn" id="themeToggleBtn">Mode Gelap</button>
           </div>
         </div>
-        <div class="input-group full" id="targetTimeBox">
-          <label for="targetMinutes">Target Latihan (Menit)</label>
-          <input type="number" id="targetMinutes" value="20" min="1" step="1" />
-        </div>
-        <div class="input-group full" id="targetDistBox" style="display:none;">
-          <label for="targetKm">Target Jarak (KM)</label>
-          <input type="number" id="targetKm" value="3" min="0.5" step="0.5" />
-        </div>
       </div>
-      <div class="total-preview" id="totalPreview">Target Latihan: 20 menit</div>
-      <div class="section-title" style="margin-top:18px">Preset Cepat</div>
-      <div class="presets" id="presetContainer" style="margin-bottom:0">
-        <button type="button" class="preset-btn" data-run="1" data-walk="2" data-target="15">
-          <strong>Pemula (C25K)</strong>
-          <span>Lari 1m / Jalan 2m • 15m</span>
-        </button>
-        <button type="button" class="preset-btn" data-run="2" data-walk="1" data-target="20">
-          <strong>Reguler 2:1</strong>
-          <span>Lari 2m / Jalan 1m • 20m</span>
-        </button>
-        <button type="button" class="preset-btn" data-run="4" data-walk="1" data-target="25">
-          <strong>Endurance</strong>
-          <span>Lari 4m / Jalan 1m • 25m</span>
-        </button>
-        <button type="button" class="preset-btn" data-run="0.5" data-walk="1" data-target="12">
-          <strong>HIIT Sprint</strong>
-          <span>Sprint 30d / Jalan 1m • 12m</span>
-        </button>
-        <button type="button" class="preset-btn" data-run="1" data-walk="3" data-target="20">
-          <strong>Pemulihan</strong>
-          <span>Lari 1m / Jalan 3m • 20m</span>
-        </button>
-        <button type="button" class="preset-btn" data-run="5" data-walk="1" data-target="30">
-          <strong>Tempo 5:1</strong>
-          <span>Lari 5m / Jalan 1m • 30m</span>
-        </button>
-      </div>
-    </div>
 
-    <div class="card">
-      <div class="section-title">
-        <span id="historyTitle">Riwayat Latihan (0 Sesi)</span>
-        <button type="button" class="clear-link" id="clearHistoryBtn">Hapus Riwayat</button>
-      </div>
-      <div class="history-list" id="historyList">
-        <div class="empty-history">Belum ada sesi selesai. Ayo mulai latihan pertama Anda!</div>
-      </div>
-    </div>
+      <div class="card">
+        <div class="section-title">Pengaturan Waktu & Target</div>
+        <div class="settings-grid">
+          <div class="input-group">
+            <label for="runMinutes">Lari (Menit)</label>
+            <input type="number" id="runMinutes" value="2" min="0.1" step="0.5" />
+          </div>
+          <div class="input-group">
+            <label for="walkMinutes">Jalan Kaki (Menit)</label>
+            <input type="number" id="walkMinutes" value="1" min="0.1" step="0.5" />
+          </div>
+          <div class="input-group full">
+            <label>Mode Target</label>
+            <div style="display:flex; gap:6px; width:55%;">
+              <button type="button" id="targetTimeBtn" class="chip-btn active" style="flex:1;">Waktu</button>
+              <button type="button" id="targetDistBtn" class="chip-btn" style="flex:1;">Jarak</button>
+            </div>
+          </div>
+          <div class="input-group full" id="targetTimeBox">
+            <label for="targetMinutes">Target Latihan (Menit)</label>
+            <input type="number" id="targetMinutes" value="20" min="1" step="1" />
+          </div>
+          <div class="input-group full" id="targetDistBox" style="display:none;">
+            <label for="targetKm">Target Jarak (KM)</label>
+            <input type="number" id="targetKm" value="3" min="0.5" step="0.5" />
+          </div>
+        </div>
+        <div class="total-preview" id="totalPreview">Target Latihan: 20 menit</div>
 
-    <footer class="app-credit">by haemin</footer>
+        <div class="section-title" style="margin-top:18px">Preset Cepat</div>
+        <div class="presets" id="presetContainer">
+          <button type="button" class="preset-btn" data-run="1" data-walk="2" data-target="15">
+            <strong>Pemula (C25K)</strong>
+            <span>Lari 1m / Jalan 2m • 15m</span>
+          </button>
+          <button type="button" class="preset-btn" data-run="2" data-walk="1" data-target="20">
+            <strong>Reguler 2:1</strong>
+            <span>Lari 2m / Jalan 1m • 20m</span>
+          </button>
+          <button type="button" class="preset-btn" data-run="4" data-walk="1" data-target="25">
+            <strong>Endurance</strong>
+            <span>Lari 4m / Jalan 1m • 25m</span>
+          </button>
+          <button type="button" class="preset-btn" data-run="0.5" data-walk="1" data-target="12">
+            <strong>HIIT Sprint</strong>
+            <span>Sprint 30d / Jalan 1m • 12m</span>
+          </button>
+          <button type="button" class="preset-btn" data-run="1" data-walk="3" data-target="20">
+            <strong>Pemulihan</strong>
+            <span>Lari 1m / Jalan 3m • 20m</span>
+          </button>
+          <button type="button" class="preset-btn" data-run="5" data-walk="1" data-target="30">
+            <strong>Tempo 5:1</strong>
+            <span>Lari 5m / Jalan 1m • 30m</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span id="historyTitle">Riwayat Latihan (0 Sesi)</span>
+          <button type="button" class="clear-link" id="clearHistoryBtn">Hapus Riwayat</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <div class="empty-history">Belum ada sesi selesai. Ayo mulai latihan pertama Anda!</div>
+        </div>
+      </div>
+
+      <footer class="app-credit">by haemin</footer>
     </div>
   </div>
 
@@ -733,11 +833,29 @@
     <div id="lkMetrics" style="font-size:1.4rem"></div>
     <button type="button" id="unlockBtn" class="btn" style="margin-top:40px;background:#1a1a1a;color:#888;width:75%;max-width:320px">Tahan 1 detik untuk buka</button>
   </div>
+
   <div class="summary-overlay" id="summaryModal">
     <div class="summary-card">
       <div class="summary-pill" id="sumPill">TARGET TERCAPAI</div>
       <h2>Hasil Latihan</h2>
       <div class="summary-date" id="sumDate">-</div>
+
+      <div class="sum-route-section" id="sumRouteSection">
+        <div class="sum-tabs">
+          <button type="button" class="chip-btn active" id="tabSumMap">Peta Rute</button>
+          <button type="button" class="chip-btn" id="tabSumSil">Siluet</button>
+        </div>
+        <div class="sum-route-shell">
+          <div id="summaryMap"></div>
+          <canvas id="summaryRouteCanvas"></canvas>
+          <div class="map-legend-overlay" id="sumMapLegend">
+            <span><i class="leg-dot leg-run"></i>Lari</span>
+            <span><i class="leg-dot leg-walk"></i>Jalan</span>
+          </div>
+        </div>
+        <div class="sum-route-hint" id="sumRouteHint"></div>
+      </div>
+
       <div class="summary-grid">
         <div class="summary-stat">
           <div class="label">Jarak Tempuh</div>
@@ -758,6 +876,11 @@
       </div>
       <div class="summary-meta" id="sumRatio">Pola: Lari 02:00 / Jalan 01:00</div>
       <div class="summary-brand">Interval Run Pro</div>
+
+      <div class="export-row">
+        <button type="button" class="btn btn-export-trans" id="exportPngTransBtn">PNG Transparan</button>
+        <button type="button" class="btn btn-export-dark" id="exportPngDarkBtn">PNG Gelap</button>
+      </div>
       <div class="summary-actions">
         <button type="button" class="btn btn-secondary" id="copySummaryBtn">Salin Hasil</button>
         <button type="button" class="btn btn-done" id="closeSummaryBtn">Tutup</button>
@@ -765,447 +888,1312 @@
     </div>
   </div>
 
-<script>
-(function setupAppIconAndManifest(){
-  try{
-    const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=512; const ctx=canvas.getContext('2d');
-    ctx.fillStyle='#000000'; ctx.fillRect(0,0,512,512);
-    ctx.beginPath(); ctx.arc(256,256,175,0,Math.PI*2); ctx.lineWidth=34; ctx.strokeStyle='#222222'; ctx.stroke();
-    ctx.beginPath(); ctx.arc(256,256,175,-Math.PI*0.5,Math.PI*0.75); ctx.lineWidth=34; ctx.lineCap='round'; ctx.strokeStyle='#fc5200'; ctx.stroke();
-    ctx.beginPath(); ctx.arc(256,256,175,Math.PI*0.92,Math.PI*1.33); ctx.lineWidth=34; ctx.lineCap='round'; ctx.strokeStyle='#ffffff'; ctx.stroke();
-    ctx.fillStyle='#f8fafc'; ctx.beginPath(); ctx.moveTo(276,148); ctx.lineTo(196,268); ctx.lineTo(254,268); ctx.lineTo(234,364); ctx.lineTo(318,240); ctx.lineTo(258,240); ctx.closePath(); ctx.fill();
-    const iconDataUrl=canvas.toDataURL('image/png');
-    document.getElementById('faviconLink').href=iconDataUrl; document.getElementById('appleIconLink').href=iconDataUrl;
-    const manifest={name:'Interval Run Pro',short_name:'Interval Run',description:'Timer lari interval dengan Voice Coach dan pelacak jarak GPS',start_url:window.location.href.split('#')[0],display:'standalone',background_color:'#000000',theme_color:'#000000',orientation:'portrait',icons:[{src:iconDataUrl,sizes:'512x512',type:'image/png',purpose:'any maskable'}]};
-    document.getElementById('manifestLink').href='data:application/manifest+json;charset=utf-8,'+encodeURIComponent(JSON.stringify(manifest));
-  }catch(e){}
-})();
-
-const STORAGE_KEY_SETTINGS='interval_run_pro_settings_v3';
-const STORAGE_KEY_HISTORY='interval_run_pro_history_v1';
-
-const runInput=document.getElementById('runMinutes');
-const walkInput=document.getElementById('walkMinutes');
-const targetInput=document.getElementById('targetMinutes');
-const targetKmInput=document.getElementById('targetKm');
-const allInputs=[runInput,walkInput,targetInput,targetKmInput];
-
-const phaseBadge=document.getElementById('phaseBadge');
-const intervalDisplay=document.getElementById('intervalDisplay');
-const cycleInfo=document.getElementById('cycleInfo');
-const remainingLabelWrap=document.getElementById('remainingLabelWrap');
-const elapsedTotalDisplay=document.getElementById('elapsedTotalDisplay');
-const ringFill=document.getElementById('ringFill');
-const totalPreview=document.getElementById('totalPreview');
-let themeColorMeta=document.getElementById('themeColorMeta');
-const gpsStatusBadge=document.getElementById('gpsStatusBadge');
-const gpsMetricsPanel=document.getElementById('gpsMetricsPanel');
-const distanceDisplay=document.getElementById('distanceDisplay');
-const paceDisplay=document.getElementById('paceDisplay');
-
-const startPauseBtn=document.getElementById('startPauseBtn');
-const skipBtn=document.getElementById('skipBtn');
-const resetBtn=document.getElementById('resetBtn');
-const finishEarlyBtn=document.getElementById('finishEarlyBtn');
-const voiceToggleBtn=document.getElementById('voiceToggleBtn');
-const gpsToggleBtn=document.getElementById('gpsToggleBtn');
-const themeToggleBtn=document.getElementById('themeToggleBtn');
-const targetTimeBtn=document.getElementById('targetTimeBtn');
-const targetDistBtn=document.getElementById('targetDistBtn');
-const targetTimeBox=document.getElementById('targetTimeBox');
-const targetDistBox=document.getElementById('targetDistBox');
-const presetButtons=document.querySelectorAll('.preset-btn');
-
-const historyTitle=document.getElementById('historyTitle');
-const historyList=document.getElementById('historyList');
-const clearHistoryBtn=document.getElementById('clearHistoryBtn');
-const summaryModal=document.getElementById('summaryModal');
-const sumPill=document.getElementById('sumPill');
-const sumDate=document.getElementById('sumDate');
-const sumDistance=document.getElementById('sumDistance');
-const sumPace=document.getElementById('sumPace');
-const sumDuration=document.getElementById('sumDuration');
-const sumSets=document.getElementById('sumSets');
-const sumRatio=document.getElementById('sumRatio');
-const copySummaryBtn=document.getElementById('copySummaryBtn');
-const closeSummaryBtn=document.getElementById('closeSummaryBtn');
-
-let lastSummaryData=null;
-let voiceEnabled=true, gpsEnabled=true, outdoorMode=false;
-let runSeconds=120, walkSeconds=60, targetSeconds=1200;
-
-let timerId=null, isRunning=false, isStarted=false, isEarlyFinish=false;
-let phaseEndTime=0, lastTickTime=0, lastBeepSec=-1, announcedOneMin=false;
-let targetMode='time';
-let targetKm=3;
-
-let currentPhase='IDLE', setNumber=1;
-let phaseRemaining=120, mainRemaining=1200, totalDuration=1200, totalElapsed=0;
-let gpsWatchId=null, lastCoords=null, totalDistanceKm=0, lastAnnouncedKm=0;
-let audioCtx=null, wakeLock=null;
-
-function formatTime(sec){ const s=Math.max(0,Math.ceil(sec)); const m=Math.floor(s/60); const ss=s%60; return `${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`; }
-function formatSpokenDuration(sec){ const m=Math.floor(sec/60); const s=sec%60; if(m>0&&s>0) return `${m} menit ${s} detik`; if(m>0) return `${m} menit`; return `${s} detik`; }
-function haversineKm(lat1,lon1,lat2,lon2){ const R=6371; const dLat=(lat2-lat1)*Math.PI/180; const dLon=(lon2-lon1)*Math.PI/180; const a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2); const c=2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)); return R*c; }
-function formatPace(elapsedSec,distKm){ if(distKm<0.02||elapsedSec<=0) return '--:--'; const p=elapsedSec/distKm; if(p>3599) return '59:59+'; return `${String(Math.floor(p/60)).padStart(2,'0')}:${String(Math.floor(p%60)).padStart(2,'0')}`; }
-function formatSpokenPace(elapsedSec,distKm){ if(distKm<0.02||elapsedSec<=0) return ''; const p=Math.round(elapsedSec/distKm); return `${Math.floor(p/60)} menit ${p%60} detik per kilometer`; }
-
-function openSummaryModal(data){
-  lastSummaryData=data;
-  sumPill.textContent=data.early?'SESI DISELESAIKAN':'TARGET TERCAPAI';
-  sumDate.textContent=data.date;
-  sumDistance.textContent=data.distanceKm||'0.00';
-  sumPace.textContent=data.pace||'--:--';
-  sumDuration.textContent=data.totalTime;
-  sumSets.textContent=data.sets;
-  sumRatio.innerHTML=`Pola: <strong>${data.ratio}</strong>`;
-  copySummaryBtn.textContent='Salin Hasil';
-  summaryModal.classList.add('open');
-}
-function closeSummaryModal(){ summaryModal.classList.remove('open'); }
-
-function onGpsPoint(latitude,longitude,accuracy,timestamp){
-  if(isRunning&&Date.now()-lastTickTime>=1000){ try{ tick(); }catch(e){} }
-  if(accuracy>40){ gpsStatusBadge.textContent=`Sinyal Lemah (±${Math.round(accuracy)}m)`; return; }
-  gpsStatusBadge.textContent=`GPS Akurat (±${Math.round(accuracy)}m)`;
-  if(!isRunning) return;
-  if(lastCoords){
-    const seg=haversineKm(lastCoords.lat,lastCoords.lon,latitude,longitude);
-    const dtH=(timestamp-lastCoords.timestamp)/3600000; const speed=dtH>0?seg/dtH:0;
-    if(seg>=0.003&&speed<=45){
-      totalDistanceKm+=seg;
-      lastCoords={lat:latitude,lon:longitude,timestamp};
-      const ck=Math.floor(totalDistanceKm);
-      if(ck>lastAnnouncedKm){
-        lastAnnouncedKm=ck;
-        speak(`Jarak tempuh ${ck} kilometer. Pace rata-rata ${formatSpokenPace(totalElapsed,totalDistanceKm)}.`);
-      }
-      updateGpsUI();
-    }
-  } else { lastCoords={lat:latitude,lon:longitude,timestamp}; }
-}
-function nativeGeo(){ try{ return window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.Plugins.BackgroundGeolocation; }catch(e){ return null; } }
-let nativeWatchId=null, nativeActive=false;
-function startGpsTracking(){
-  if(!gpsEnabled) return;
-  gpsStatusBadge.textContent='Mencari Sinyal GPS...'; lastCoords=null;
-  const bg=nativeGeo();
-  if(bg){
-    nativeActive=true;
-    bg.addWatcher({backgroundTitle:'Interval Run Pro',backgroundMessage:'Merekam jarak latihan',requestPermissions:true,stale:false,distanceFilter:3},(loc,err)=>{
-      if(err){ gpsStatusBadge.textContent=err.code==='NOT_AUTHORIZED'?'Izin GPS Ditolak (cek Pengaturan > Aplikasi)':'GPS Error'; return; }
-      onGpsPoint(loc.latitude,loc.longitude,loc.accuracy,loc.time);
-    }).then(id=>{ if(nativeActive) nativeWatchId=id; else bg.removeWatcher({id}); });
-    return;
-  }
-  if(!('geolocation' in navigator)){ gpsStatusBadge.textContent='GPS Tidak Didukung'; return; }
-  gpsWatchId=navigator.geolocation.watchPosition((pos)=>{
-    onGpsPoint(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy,pos.timestamp);
-  },(err)=>{ gpsStatusBadge.textContent=err.code===1?'Izin GPS Ditolak':err.code===2?'Sinyal GPS Hilang':'GPS Timeout'; },{enableHighAccuracy:true,maximumAge:3000,timeout:10000});
-}
-function stopGpsTracking(){
-  nativeActive=false;
-  const bg=nativeGeo();
-  if(bg&&nativeWatchId!==null){ bg.removeWatcher({id:nativeWatchId}); nativeWatchId=null; }
-  if(gpsWatchId!==null&&'geolocation' in navigator){ navigator.geolocation.clearWatch(gpsWatchId); gpsWatchId=null; }
-  lastCoords=null;
-}
-function updateGpsUI(){ distanceDisplay.textContent=totalDistanceKm.toFixed(2); paceDisplay.textContent=gpsEnabled?formatPace(totalElapsed,totalDistanceKm):'--:--'; }
-
-function playBeep(freq=800,duration=0.15,count=1){ try{ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume(); for(let i=0;i<count;i++){ const t=audioCtx.currentTime+i*(duration+0.08); const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sine'; o.frequency.setValueAtTime(freq,t); g.gain.setValueAtTime(0.35,t); g.gain.exponentialRampToValueAtTime(0.001,t+duration); o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+duration); } }catch(e){} }
-function speak(text){
-  if(!voiceEnabled) return;
-  try{ const tts=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.Plugins.TextToSpeech;
-    if(tts){ tts.stop().catch(()=>{}); tts.speak({text,lang:'id-ID',rate:1.05,volume:1.0}).catch(()=>{}); return; } }catch(e){}
-  if(!('speechSynthesis' in window)) return; try{ window.speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang='id-ID'; u.rate=1.05; window.speechSynthesis.speak(u); }catch(e){} }
-async function requestWakeLock(){ try{ if('wakeLock' in navigator) wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} }
-let hiddenSince=0, screenOffSec=0, lkTimer=null, lkHold=null;
-document.addEventListener('visibilitychange',()=>{
-  if(!isRunning) return;
-  if(document.hidden){ hiddenSince=Date.now(); }
-  else {
-    requestWakeLock();
-    const gap=Math.round((Date.now()-hiddenSince)/1000);
-    if(hiddenSince&&gap>=5){ screenOffSec+=gap; gpsStatusBadge.textContent=`Layar mati ${gap} dtk, jarak bisa kurang`; }
-    hiddenSince=0;
-  }
-});
-function reviveTimer(){
-  if(!isRunning) return;
-  clearInterval(timerId); timerId=setInterval(tick,250); try{ tick(); }catch(e){}
-}
-['focus','resume','pageshow'].forEach(ev=>window.addEventListener(ev,reviveTimer));
-document.addEventListener('resume',reviveTimer);
-setInterval(()=>{ if(isRunning&&Date.now()-lastTickTime>3000) reviveTimer(); },2000);
-function setLock(on){
-  const el=document.getElementById('lockScreen');
-  el.style.display=on?'flex':'none';
-  clearInterval(lkTimer);
-  if(on){
-    const upd=()=>{ document.getElementById('lkPhase').textContent=phaseBadge.textContent;
-      document.getElementById('lkTime').textContent=intervalDisplay.textContent;
-      document.getElementById('lkMetrics').textContent=distanceDisplay.textContent+' km  |  '+paceDisplay.textContent+' /km'; };
-    upd(); lkTimer=setInterval(upd,500); requestWakeLock();
-  }
-}
-document.getElementById('lockBtn').addEventListener('click',()=>{ requestWakeLock(); setLock(true); });
-const unlockBtn=document.getElementById('unlockBtn');
-const startHold=e=>{ e.preventDefault(); lkHold=setTimeout(()=>setLock(false),1000); };
-const stopHold=()=>clearTimeout(lkHold);
-unlockBtn.addEventListener('pointerdown',startHold);
-['pointerup','pointerleave','pointercancel'].forEach(ev=>unlockBtn.addEventListener(ev,stopHold));
-function releaseWakeLock(){ setLock(false); if(wakeLock){ wakeLock.release().catch(()=>{}); wakeLock=null; } }
-
-function saveSettings(){ localStorage.setItem(STORAGE_KEY_SETTINGS,JSON.stringify({run:runInput.value,walk:walkInput.value,target:targetInput.value,targetKm:targetKmInput.value,targetMode,voiceEnabled,gpsEnabled,outdoorMode})); }
-function loadSettings(){
-  try{
-    const raw=localStorage.getItem(STORAGE_KEY_SETTINGS); if(!raw) return;
-    const d=JSON.parse(raw);
-    if(d.run!==undefined) runInput.value=d.run;
-    if(d.walk!==undefined) walkInput.value=d.walk;
-    if(d.target!==undefined) targetInput.value=d.target;
-    if(d.targetKm!==undefined) targetKmInput.value=d.targetKm;
-    if(typeof d.voiceEnabled==='boolean') voiceEnabled=d.voiceEnabled;
-    if(typeof d.gpsEnabled==='boolean') gpsEnabled=d.gpsEnabled;
-    if(typeof d.outdoorMode==='boolean') outdoorMode=d.outdoorMode;
-    if(d.targetMode==='distance'&&gpsEnabled) targetMode='distance';
-  }catch(e){}
-}
-function getHistory(){ try{ return JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY))||[]; }catch(e){ return []; } }
-function addHistoryEntry(early=false){
-  const h=getHistory(); const now=new Date();
-  const dateStr=now.toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-  const hasDist=gpsEnabled&&totalDistanceKm>=0.02;
-  const targetNote=targetMode==='distance'?` • Target ${targetKm} km`:'';
-  const entry={date:dateStr,totalTime:formatTime(totalElapsed),ratio:`Lari ${formatTime(runSeconds)} / Jalan ${formatTime(walkSeconds)}${targetNote}`,sets:setNumber,distanceKm:hasDist?totalDistanceKm.toFixed(2):null,pace:hasDist?formatPace(totalElapsed,totalDistanceKm):null,early};
-  h.unshift(entry); localStorage.setItem(STORAGE_KEY_HISTORY,JSON.stringify(h.slice(0,30))); renderHistory(); return entry;
-}
-function renderHistory(){
-  const h=getHistory();
-  historyTitle.textContent=`Riwayat Latihan (${h.length} Sesi)`;
-  if(h.length===0){
-    historyList.innerHTML=`<div class="empty-history">Belum ada sesi selesai. Ayo mulai latihan pertama Anda!</div>`;
-    clearHistoryBtn.style.display='none';
-    return;
-  }
-  clearHistoryBtn.style.display='inline-block';
-  historyList.innerHTML=h.map((item,idx)=>`
-    <div class="history-item" data-index="${idx}">
-      <div><strong>${item.date}</strong><span>${item.ratio} • ${item.sets} Set</span></div>
-      <div class="history-badges">
-        <div class="history-badge">${item.totalTime}</div>
-        ${item.distanceKm?`<div class="history-badge gps">${item.distanceKm} km • ${item.pace}/km</div>`:''}
-      </div>
+  <div class="png-preview-overlay" id="pngPreviewModal">
+    <div class="png-preview-title" id="pngPreviewTitle">Kartu Hasil Latihan</div>
+    <div class="png-preview-stage checker" id="pngPreviewStage">
+      <img id="pngPreviewImg" alt="Kartu Hasil Latihan" />
     </div>
-  `).join('');
-}
+    <div class="png-preview-hint" id="pngPreviewHint">Tekan & tahan gambar untuk menyimpan ke galeri.</div>
+    <button type="button" class="btn btn-secondary" id="closePngPreviewBtn" style="width:100%;max-width:340px">Tutup Pratinjau</button>
+  </div>
 
-function readInputs(){
-  runSeconds=Math.round(Math.max(0.1,parseFloat(runInput.value)||2)*60);
-  walkSeconds=Math.round(Math.max(0.1,parseFloat(walkInput.value)||1)*60);
-  targetSeconds=Math.round(Math.max(0.5,parseFloat(targetInput.value)||20)*60);
-  targetKm=Math.max(0.5,parseFloat(targetKmInput.value)||3);
-  totalDuration=targetSeconds;
-  if(targetMode==='distance') totalPreview.textContent=`Target Latihan: ${targetKm} km`;
-  else totalPreview.textContent=`Target Latihan: ${formatSpokenDuration(totalDuration)}`;
-}
-function applyTogglesUI(){
-  voiceToggleBtn.textContent=voiceEnabled?'Suara: ON':'Suara: OFF'; voiceToggleBtn.classList.toggle('active',voiceEnabled);
-  gpsToggleBtn.textContent=gpsEnabled?'GPS: ON':'GPS: OFF'; gpsToggleBtn.classList.toggle('active',gpsEnabled);
-  gpsMetricsPanel.style.display=gpsEnabled?'grid':'none';
-  if(!gpsEnabled) gpsStatusBadge.textContent='GPS Nonaktif'; else if(!isRunning) gpsStatusBadge.textContent='GPS Siap';
-  document.body.classList.toggle('outdoor',outdoorMode);
-  themeToggleBtn.textContent=outdoorMode?'Mode Terang':'Mode Gelap'; themeToggleBtn.classList.toggle('active',outdoorMode);
-  const meta=themeColorMeta.cloneNode();
-  meta.content=outdoorMode?'#000000':'#f7f7fa';
-  themeColorMeta.replaceWith(meta); themeColorMeta=meta;
-  document.documentElement.style.colorScheme=outdoorMode?'dark':'light';
-  document.documentElement.style.backgroundColor=meta.content;
-  targetTimeBtn.classList.toggle('active',targetMode==='time');
-  targetDistBtn.classList.toggle('active',targetMode==='distance');
-  targetTimeBox.style.display=targetMode==='time'?'flex':'none';
-  targetDistBox.style.display=targetMode==='distance'?'flex':'none';
-}
-function updateUI(){
-  intervalDisplay.textContent=formatTime(phaseRemaining);
-  if(targetMode==='distance'){
-    const remKm=Math.max(0,targetKm-totalDistanceKm).toFixed(2);
-    remainingLabelWrap.innerHTML=`Sisa <strong>${remKm} km</strong>`;
-  } else {
-    remainingLabelWrap.innerHTML=`Sisa <strong>${formatTime(Math.max(0,totalDuration-totalElapsed))}</strong>`;
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+  (function setupAppIconAndManifest(){
+    try{
+      const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=512; const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#000000'; ctx.fillRect(0,0,512,512);
+      ctx.beginPath(); ctx.arc(256,256,175,0,Math.PI*2); ctx.lineWidth=34; ctx.strokeStyle='#222222'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(256,256,175,-Math.PI*0.5,Math.PI*0.75); ctx.lineWidth=34; ctx.lineCap='round'; ctx.strokeStyle='#fc5200'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(256,256,175,Math.PI*0.92,Math.PI*1.33); ctx.lineWidth=34; ctx.lineCap='round'; ctx.strokeStyle='#ffffff'; ctx.stroke();
+      ctx.fillStyle='#f8fafc'; ctx.beginPath(); ctx.moveTo(276,148); ctx.lineTo(196,268); ctx.lineTo(254,268); ctx.lineTo(234,364); ctx.lineTo(318,240); ctx.lineTo(258,240); ctx.closePath(); ctx.fill();
+      const iconDataUrl=canvas.toDataURL('image/png');
+      document.getElementById('faviconLink').href=iconDataUrl;
+      document.getElementById('appleIconLink').href=iconDataUrl;
+      const manifest={
+        name:'Interval Run Pro',
+        short_name:'Interval Run',
+        description:'Timer lari interval dengan Voice Coach, pelacak jarak GPS, dan peta rute',
+        start_url:window.location.href.split('#')[0],
+        display:'standalone',
+        background_color:'#000000',
+        theme_color:'#000000',
+        orientation:'portrait',
+        icons:[{src:iconDataUrl,sizes:'512x512',type:'image/png',purpose:'any maskable'}]
+      };
+      document.getElementById('manifestLink').href='data:application/manifest+json;charset=utf-8,'+encodeURIComponent(JSON.stringify(manifest));
+    }catch(e){}
+  })();
+
+  const STORAGE_KEY_SETTINGS='interval_run_pro_settings_v3';
+  const STORAGE_KEY_HISTORY='interval_run_pro_history_v1';
+  const MAX_ROUTE_POINTS=1200;
+  const TILE_LIGHT='https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+  const TILE_DARK='https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+  const TILE_ATTR='&copy; OpenStreetMap &copy; CARTO';
+
+  const runInput=document.getElementById('runMinutes');
+  const walkInput=document.getElementById('walkMinutes');
+  const targetInput=document.getElementById('targetMinutes');
+  const targetKmInput=document.getElementById('targetKm');
+  const allInputs=[runInput,walkInput,targetInput,targetKmInput];
+
+  const phaseBadge=document.getElementById('phaseBadge');
+  const intervalDisplay=document.getElementById('intervalDisplay');
+  const cycleInfo=document.getElementById('cycleInfo');
+  const remainingLabelWrap=document.getElementById('remainingLabelWrap');
+  const elapsedTotalDisplay=document.getElementById('elapsedTotalDisplay');
+  const ringFill=document.getElementById('ringFill');
+  const totalPreview=document.getElementById('totalPreview');
+  let themeColorMeta=document.getElementById('themeColorMeta');
+  const gpsStatusBadge=document.getElementById('gpsStatusBadge');
+  const gpsMetricsPanel=document.getElementById('gpsMetricsPanel');
+  const distanceDisplay=document.getElementById('distanceDisplay');
+  const paceDisplay=document.getElementById('paceDisplay');
+
+  const startPauseBtn=document.getElementById('startPauseBtn');
+  const skipBtn=document.getElementById('skipBtn');
+  const resetBtn=document.getElementById('resetBtn');
+  const finishEarlyBtn=document.getElementById('finishEarlyBtn');
+  const toggleMapBtn=document.getElementById('toggleMapBtn');
+  const lockBtn=document.getElementById('lockBtn');
+
+  const liveMapWrap=document.getElementById('liveMapWrap');
+  const liveMapEl=document.getElementById('liveMap');
+  const liveFallbackCanvas=document.getElementById('liveFallbackCanvas');
+  const liveMapOfflineTag=document.getElementById('liveMapOfflineTag');
+  const recenterMapBtn=document.getElementById('recenterMapBtn');
+
+  const voiceToggleBtn=document.getElementById('voiceToggleBtn');
+  const gpsToggleBtn=document.getElementById('gpsToggleBtn');
+  const themeToggleBtn=document.getElementById('themeToggleBtn');
+  const targetTimeBtn=document.getElementById('targetTimeBtn');
+  const targetDistBtn=document.getElementById('targetDistBtn');
+  const targetTimeBox=document.getElementById('targetTimeBox');
+  const targetDistBox=document.getElementById('targetDistBox');
+  const presetButtons=document.querySelectorAll('.preset-btn');
+
+  const historyTitle=document.getElementById('historyTitle');
+  const historyList=document.getElementById('historyList');
+  const clearHistoryBtn=document.getElementById('clearHistoryBtn');
+
+  const summaryModal=document.getElementById('summaryModal');
+  const sumPill=document.getElementById('sumPill');
+  const sumDate=document.getElementById('sumDate');
+  const sumRouteSection=document.getElementById('sumRouteSection');
+  const tabSumMap=document.getElementById('tabSumMap');
+  const tabSumSil=document.getElementById('tabSumSil');
+  const summaryMapEl=document.getElementById('summaryMap');
+  const summaryRouteCanvas=document.getElementById('summaryRouteCanvas');
+  const sumRouteHint=document.getElementById('sumRouteHint');
+  const sumDistance=document.getElementById('sumDistance');
+  const sumPace=document.getElementById('sumPace');
+  const sumDuration=document.getElementById('sumDuration');
+  const sumSets=document.getElementById('sumSets');
+  const sumRatio=document.getElementById('sumRatio');
+  const exportPngTransBtn=document.getElementById('exportPngTransBtn');
+  const exportPngDarkBtn=document.getElementById('exportPngDarkBtn');
+  const copySummaryBtn=document.getElementById('copySummaryBtn');
+  const closeSummaryBtn=document.getElementById('closeSummaryBtn');
+
+  const pngPreviewModal=document.getElementById('pngPreviewModal');
+  const pngPreviewStage=document.getElementById('pngPreviewStage');
+  const pngPreviewImg=document.getElementById('pngPreviewImg');
+  const pngPreviewTitle=document.getElementById('pngPreviewTitle');
+  const pngPreviewHint=document.getElementById('pngPreviewHint');
+  const closePngPreviewBtn=document.getElementById('closePngPreviewBtn');
+
+  let lastSummaryData=null;
+  let sumRouteMode='map';
+  let voiceEnabled=true, gpsEnabled=true, outdoorMode=false;
+  let runSeconds=120, walkSeconds=60, targetSeconds=1200;
+
+  let timerId=null, isRunning=false, isStarted=false, isEarlyFinish=false, isLocked=false;
+  let phaseEndTime=0, phaseRemainingMs=120000, lastTickTime=0, lastBeepSec=-1, announcedOneMin=false;
+  let targetMode='time', targetKm=3;
+
+  let currentPhase='IDLE', setNumber=1;
+  let phaseRemaining=120, mainRemaining=1200, totalDuration=1200, totalElapsed=0;
+  let gpsWatchId=null, lastCoords=null, lastRouteCoords=null, totalDistanceKm=0, lastAnnouncedKm=0;
+  // Format titik rute ringkas: [lat, lon, phaseCode] (1 = LARI, 0 = JALAN)
+  let routePoints=[];
+  let audioCtx=null, wakeLock=null;
+  let hiddenSince=0, lkTimer=null, lkHold=null;
+  let nativeWatchId=null, nativeActive=false;
+
+  // State Peta
+  let liveMapOpen=false, liveMap=null, liveTileLayer=null, liveRouteLayer=null;
+  let liveStartMarker=null, livePosMarker=null, followUser=true, mapDirty=false;
+  let summaryMap=null, summaryTileLayer=null, summaryRouteLayer=null;
+
+  function hasLeaflet(){ return typeof window.L!=='undefined'&&typeof window.L.map==='function'; }
+  function nativeGeo(){ try{ return window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.Plugins.BackgroundGeolocation; }catch(e){ return null; } }
+  function round5(n){ return Math.round(n*100000)/100000; }
+  function formatTime(sec){ const s=Math.max(0,Math.ceil(sec)); const m=Math.floor(s/60); const ss=s%60; return `${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`; }
+  function formatSpokenDuration(sec){ const s=Math.max(0,Math.round(sec)); const m=Math.floor(s/60); const ss=s%60; if(m>0&&ss>0) return `${m} menit ${ss} detik`; if(m>0) return `${m} menit`; return `${ss} detik`; }
+  function haversineKm(lat1,lon1,lat2,lon2){ const R=6371; const dLat=(lat2-lat1)*Math.PI/180; const dLon=(lon2-lon1)*Math.PI/180; const a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2); return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)); }
+  function formatPace(elapsedSec,distKm){ if(distKm<0.02||elapsedSec<=0) return '--:--'; const p=elapsedSec/distKm; if(p>3599) return '59:59+'; return `${String(Math.floor(p/60)).padStart(2,'0')}:${String(Math.floor(p%60)).padStart(2,'0')}`; }
+  function formatSpokenPace(elapsedSec,distKm){ if(distKm<0.02||elapsedSec<=0) return ''; const p=Math.round(elapsedSec/distKm); return `${Math.floor(p/60)} menit ${p%60} detik per kilometer`; }
+
+  function compactRoutePoints(pts){
+    if(!Array.isArray(pts)||pts.length<=MAX_ROUTE_POINTS) return pts||[];
+    const out=[pts[0]];
+    const step=(pts.length-2)/(MAX_ROUTE_POINTS-2);
+    for(let i=1;i<pts.length-1;i++){
+      if(pts[i][2]!==pts[i-1][2]||Math.floor(i/step)!==Math.floor((i-1)/step)) out.push(pts[i]);
+    }
+    out.push(pts[pts.length-1]);
+    return out;
   }
-  elapsedTotalDisplay.textContent=formatTime(totalElapsed);
-  updateGpsUI();
-  let pct=0;
-  if(targetMode==='distance'&&targetKm>0) pct=Math.min(100,(totalDistanceKm/targetKm)*100);
-  else pct=totalDuration>0?Math.min(100,(totalElapsed/totalDuration)*100):0;
-  ringFill.style.strokeDashoffset=100-pct; ringFill.style.opacity=pct>0?1:0;
-  document.body.classList.toggle('running',isRunning);
-  document.body.classList.toggle('paused',isStarted&&!isRunning);
-  const root=document.documentElement;
-  if(!isStarted||currentPhase==='IDLE'){
-    root.style.setProperty('--accent','var(--idle)');
-    phaseBadge.textContent='SIAP';
-    cycleInfo.textContent=`Pola: Lari ${formatTime(runSeconds)} / Jalan ${formatTime(walkSeconds)} • Target ${targetMode==='distance'?targetKm+' KM':formatTime(targetSeconds)}`;
-  } else if(currentPhase==='RUN'){
-    root.style.setProperty('--accent','var(--run)');
-    phaseBadge.textContent='LARI';
-    cycleInfo.textContent=`Set ke-${setNumber} • Target: ${targetMode==='distance'?targetKm+' KM':formatTime(targetSeconds)}`;
-  } else if(currentPhase==='WALK'){
-    root.style.setProperty('--accent','var(--walk)');
-    phaseBadge.textContent='JALAN';
-    cycleInfo.textContent=`Set ke-${setNumber} • Berikutnya: Lari`;
-  } else if(currentPhase==='DONE'){
-    root.style.setProperty('--accent','var(--done)');
-    phaseBadge.textContent=isEarlyFinish?'SELESAI':'TERCAPAI';
-    cycleInfo.textContent=`Selesai ${setNumber} set • Total waktu ${formatTime(totalElapsed)}`;
+
+  // Penghalusan ringan khusus visual (tidak mengubah jarak tercatat)
+  function smoothRouteForDisplay(pts){
+    if(!Array.isArray(pts)||pts.length<3) return pts||[];
+    const out=[pts[0]];
+    for(let i=1;i<pts.length-1;i++){
+      const p=pts[i-1], c=pts[i], n=pts[i+1];
+      out.push([
+        0.15*p[0]+0.7*c[0]+0.15*n[0],
+        0.15*p[1]+0.7*c[1]+0.15*n[1],
+        c[2]
+      ]);
+    }
+    out.push(pts[pts.length-1]);
+    return out;
   }
-}
 
-function startPhaseTimer(seconds){
-  phaseRemaining=seconds;
-  lastBeepSec=-1;
-  lastTickTime=Date.now();
-  phaseEndTime=lastTickTime+seconds*1000;
-}
+  function buildRouteSegments(pts){
+    if(!Array.isArray(pts)||pts.length<2) return [];
+    const smoothed=smoothRouteForDisplay(pts);
+    const segs=[];
+    let curPhase=smoothed[0][2]===0?0:1;
+    let curCoords=[[smoothed[0][0],smoothed[0][1]]];
+    for(let i=1;i<smoothed.length;i++){
+      const p=smoothed[i];
+      const ph=p[2]===0?0:1;
+      curCoords.push([p[0],p[1]]);
+      if(ph!==curPhase){
+        segs.push({phase:curPhase,coords:curCoords});
+        curPhase=ph;
+        curCoords=[[p[0],p[1]]];
+      }
+    }
+    if(curCoords.length>=2) segs.push({phase:curPhase,coords:curCoords});
+    return segs;
+  }
 
-function enterRun(isFirst=false){
-  currentPhase='RUN';
-  if(!isFirst) setNumber++;
-  const dur=Math.min(runSeconds,targetMode==='distance'?runSeconds:mainRemaining);
-  startPhaseTimer(dur);
-  playBeep(1046,0.2,3);
-  if(navigator.vibrate) navigator.vibrate([300,100,300]);
-  speak(`Set ke ${setNumber}. Mulai lari selama ${formatSpokenDuration(dur)}.`);
-  updateUI();
-}
-function enterWalk(){
-  currentPhase='WALK';
-  const dur=Math.min(walkSeconds,targetMode==='distance'?walkSeconds:mainRemaining);
-  startPhaseTimer(dur);
-  playBeep(520,0.3,2);
-  if(navigator.vibrate) navigator.vibrate([200,100,200]);
-  speak(`Jalan kaki selama ${formatSpokenDuration(dur)}.`);
-  updateUI();
-}
+  function getRouteColor(phase,dark){
+    return phase===1?'#fc5200':(dark?'#e4e4e7':'#242428');
+  }
 
-function finishWorkout(early=false){
-  clearInterval(timerId); stopGpsTracking(); isRunning=false; isEarlyFinish=early; currentPhase='DONE'; phaseRemaining=0;
-  startPauseBtn.textContent='Selesai'; startPauseBtn.disabled=true; skipBtn.disabled=true; finishEarlyBtn.style.display='none'; releaseWakeLock();
-  if(gpsEnabled) gpsStatusBadge.textContent='Pelacakan Selesai';
-  playBeep(660,0.15,1); setTimeout(()=>playBeep(880,0.35,1),180); if(navigator.vibrate) navigator.vibrate([400,150,400]);
-  const distReport=(gpsEnabled&&totalDistanceKm>=0.02)?` Total jarak ${totalDistanceKm.toFixed(2)} kilometer dengan pace rata-rata ${formatSpokenPace(totalElapsed,totalDistanceKm)}.`:'';
-  const intro=early?`Latihan diselesaikan dalam ${formatSpokenDuration(totalElapsed)}.`:`Selamat! Target latihan tercapai dalam ${formatSpokenDuration(totalElapsed)}.`;
-  speak(`${intro}${distReport}`);
-  const e=addHistoryEntry(early); updateUI(); openSummaryModal(e);
-}
+  function projectRoutePoints(pts,boxX,boxY,boxW,boxH){
+    if(!pts||pts.length===0) return [];
+    let minLat=Infinity,maxLat=-Infinity,minLon=Infinity,maxLon=-Infinity;
+    for(const p of pts){
+      if(p[0]<minLat) minLat=p[0]; if(p[0]>maxLat) maxLat=p[0];
+      if(p[1]<minLon) minLon=p[1]; if(p[1]>maxLon) maxLon=p[1];
+    }
+    const midLat=(minLat+maxLat)/2;
+    const cosLat=Math.max(0.2,Math.cos(midLat*Math.PI/180));
+    const spanX=Math.max((maxLon-minLon)*cosLat,1e-6);
+    const spanY=Math.max(maxLat-minLat,1e-6);
+    const single=(maxLon-minLon<1e-6)&&(maxLat-minLat<1e-6);
+    const scale=single?1:Math.min(boxW/spanX,boxH/spanY);
+    const offsetX=boxX+(boxW-spanX*scale)/2;
+    const offsetY=boxY+(boxH-spanY*scale)/2;
+    return pts.map(p=>{
+      if(single) return [boxX+boxW/2,boxY+boxH/2,p[2]===0?0:1];
+      return [
+        offsetX+(p[1]-minLon)*cosLat*scale,
+        offsetY+(maxLat-p[0])*scale,
+        p[2]===0?0:1
+      ];
+    });
+  }
 
-function advancePhase(isManual=false){
-  if(currentPhase==='RUN'||currentPhase==='WALK'){
-    if(targetMode==='distance'){
-      if(currentPhase==='RUN') enterWalk(); else enterRun(false);
+  function drawRouteOnCanvas(canvas,pts,opts={}){
+    if(!canvas) return;
+    const rect=canvas.getBoundingClientRect();
+    const w=Math.max(200,Math.round(rect.width||360));
+    const h=Math.max(150,Math.round(rect.height||200));
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    canvas.width=w*dpr; canvas.height=h*dpr;
+    const ctx=canvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const dark=!!opts.dark;
+    ctx.clearRect(0,0,w,h);
+    ctx.fillStyle=dark?'#0f0f12':'#f2f2f5';
+    ctx.fillRect(0,0,w,h);
+
+    if(!Array.isArray(pts)||pts.length<2){
+      ctx.fillStyle=dark?'#71717a':'#6d6d78';
+      ctx.font='700 13px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(pts&&pts.length===1?'Menunggu pergerakan GPS...':'Belum ada titik rute terekam',w/2,h/2);
       return;
     }
-    if(isManual){
-      mainRemaining=Math.max(0,mainRemaining-phaseRemaining);
-      totalDuration=Math.max(totalElapsed,totalDuration-phaseRemaining);
+
+    const pad=26;
+    const smoothed=smoothRouteForDisplay(pts);
+    const xy=projectRoutePoints(smoothed,pad,pad,w-pad*2,h-pad*2);
+
+    ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.lineWidth=4.5;
+    for(let i=1;i<xy.length;i++){
+      const prev=xy[i-1], cur=xy[i];
+      ctx.beginPath();
+      ctx.moveTo(prev[0],prev[1]);
+      ctx.lineTo(cur[0],cur[1]);
+      ctx.strokeStyle=getRouteColor(cur[2],dark);
+      ctx.stroke();
     }
-    if(mainRemaining<=0){
-      finishWorkout(false);
-    } else if(currentPhase==='RUN'){
-      enterWalk();
-    } else {
-      enterRun(false);
+
+    const start=xy[0], end=xy[xy.length-1];
+    ctx.beginPath(); ctx.arc(start[0],start[1],6,0,Math.PI*2);
+    ctx.fillStyle='#22c55e'; ctx.fill();
+    ctx.lineWidth=2; ctx.strokeStyle=dark?'#0f0f12':'#fff'; ctx.stroke();
+
+    ctx.beginPath(); ctx.arc(end[0],end[1],6.5,0,Math.PI*2);
+    ctx.fillStyle='#fc5200'; ctx.fill();
+    ctx.lineWidth=2; ctx.strokeStyle='#fff'; ctx.stroke();
+  }
+
+  // ===== Peta Live =====
+  function ensureLiveMap(){
+    if(!hasLeaflet()){
+      liveMapEl.style.display='none';
+      liveFallbackCanvas.style.display='block';
+      liveMapOfflineTag.style.display='inline-block';
+      recenterMapBtn.style.display='none';
+      return false;
+    }
+    liveMapEl.style.display='block';
+    liveFallbackCanvas.style.display='none';
+    liveMapOfflineTag.style.display='none';
+    recenterMapBtn.style.display='inline-block';
+    if(!liveMap){
+      liveMap=L.map(liveMapEl,{zoomControl:true,attributionControl:true}).setView([-2.5,118.0],5);
+      liveTileLayer=L.tileLayer(outdoorMode?TILE_DARK:TILE_LIGHT,{attribution:TILE_ATTR,maxZoom:19}).addTo(liveMap);
+      liveRouteLayer=L.layerGroup().addTo(liveMap);
+      liveMap.on('dragstart',()=>{
+        followUser=false;
+        recenterMapBtn.classList.remove('locked');
+        recenterMapBtn.textContent='Pusatkan';
+      });
+    }
+    return true;
+  }
+
+  function updateMapTileThemes(){
+    if(liveMap&&liveTileLayer){
+      liveTileLayer.setUrl(outdoorMode?TILE_DARK:TILE_LIGHT);
+    }
+    if(summaryMap&&summaryTileLayer){
+      summaryTileLayer.setUrl(outdoorMode?TILE_DARK:TILE_LIGHT);
     }
   }
-}
 
-function tick(){
-  const now=Date.now();
-  phaseRemaining=Math.ceil((phaseEndTime-now)/1000);
-  const deltaSec=Math.floor((now-lastTickTime)/1000);
-  if(deltaSec>0){
-    totalElapsed+=deltaSec;
-    lastTickTime+=deltaSec*1000;
-    if((currentPhase==='RUN'||currentPhase==='WALK')&&targetMode==='time'){
-      mainRemaining-=deltaSec;
-      if(mainRemaining<=60&&!announcedOneMin&&phaseRemaining>10){
-        announcedOneMin=true;
-        speak('Sisa satu menit latihan.');
+  function clearLiveMapRoute(){
+    if(liveRouteLayer) liveRouteLayer.clearLayers();
+    if(liveStartMarker&&liveMap){ liveMap.removeLayer(liveStartMarker); liveStartMarker=null; }
+    if(livePosMarker&&liveMap){ liveMap.removeLayer(livePosMarker); livePosMarker=null; }
+    if(liveMapOpen&&!hasLeaflet()) drawRouteOnCanvas(liveFallbackCanvas,routePoints,{dark:outdoorMode});
+  }
+
+  function syncLiveMap(forcePan=false){
+    if(!liveMapOpen) return;
+    if(document.hidden||isLocked){ mapDirty=true; return; }
+    mapDirty=false;
+
+    if(!ensureLiveMap()){
+      drawRouteOnCanvas(liveFallbackCanvas,routePoints,{dark:outdoorMode});
+      return;
+    }
+
+    liveRouteLayer.clearLayers();
+    const segs=buildRouteSegments(routePoints);
+    for(const seg of segs){
+      L.polyline(seg.coords,{
+        color:getRouteColor(seg.phase,outdoorMode),
+        weight:5,
+        opacity:0.95,
+        lineCap:'round',
+        lineJoin:'round'
+      }).addTo(liveRouteLayer);
+    }
+
+    if(routePoints.length>0){
+      const sp=[routePoints[0][0],routePoints[0][1]];
+      if(!liveStartMarker){
+        liveStartMarker=L.circleMarker(sp,{radius:6,fillColor:'#22c55e',fillOpacity:1,color:'#ffffff',weight:2}).addTo(liveMap);
+      } else {
+        liveStartMarker.setLatLng(sp);
+      }
+      const lp=routePoints[routePoints.length-1];
+      const latlng=[lp[0],lp[1]];
+      if(!livePosMarker){
+        livePosMarker=L.circleMarker(latlng,{radius:7,fillColor:'#fc5200',fillOpacity:1,color:'#ffffff',weight:2.5}).addTo(liveMap);
+        liveMap.setView(latlng,16,{animate:false});
+      } else {
+        livePosMarker.setLatLng(latlng);
+        if(followUser||forcePan){
+          const targetZoom=Math.max(liveMap.getZoom(),16);
+          liveMap.setView(latlng,targetZoom,{animate:true});
+        }
+      }
+    } else if(lastCoords){
+      const latlng=[lastCoords.lat,lastCoords.lon];
+      if(!livePosMarker){
+        livePosMarker=L.circleMarker(latlng,{radius:7,fillColor:'#fc5200',fillOpacity:1,color:'#ffffff',weight:2.5}).addTo(liveMap);
+        liveMap.setView(latlng,16,{animate:false});
+      } else {
+        livePosMarker.setLatLng(latlng);
+        if(followUser||forcePan) liveMap.setView(latlng,Math.max(liveMap.getZoom(),16),{animate:true});
       }
     }
   }
-  if(targetMode==='distance'&&gpsEnabled&&totalDistanceKm>=targetKm&&currentPhase!=='DONE'&&isStarted){
-    speak(`Target ${targetKm} kilometer tercapai. Hebat!`);
+
+  function peekLocationForMap(){
+    if(isRunning||!gpsEnabled||!('geolocation' in navigator)) return;
+    navigator.geolocation.getCurrentPosition((pos)=>{
+      if(!liveMapOpen||routePoints.length>0) return;
+      if(ensureLiveMap()){
+        const ll=[pos.coords.latitude,pos.coords.longitude];
+        if(!livePosMarker){
+          livePosMarker=L.circleMarker(ll,{radius:7,fillColor:'#fc5200',fillOpacity:1,color:'#ffffff',weight:2.5}).addTo(liveMap);
+        } else {
+          livePosMarker.setLatLng(ll);
+        }
+        liveMap.setView(ll,16,{animate:true});
+      }
+    },()=>{},{enableHighAccuracy:true,maximumAge:10000,timeout:7000});
+  }
+
+  toggleMapBtn.addEventListener('click',()=>{
+    liveMapOpen=!liveMapOpen;
+    liveMapWrap.classList.toggle('open',liveMapOpen);
+    toggleMapBtn.classList.toggle('active',liveMapOpen);
+    toggleMapBtn.textContent=liveMapOpen?'Tutup Peta':'Peta Live';
+    if(liveMapOpen){
+      ensureLiveMap();
+      setTimeout(()=>{
+        if(liveMap) liveMap.invalidateSize();
+        syncLiveMap(true);
+        if(routePoints.length===0&&!lastCoords) peekLocationForMap();
+      },80);
+    }
+  });
+
+  recenterMapBtn.addEventListener('click',()=>{
+    followUser=true;
+    recenterMapBtn.classList.add('locked');
+    recenterMapBtn.textContent='Ikuti';
+    syncLiveMap(true);
+  });
+
+  // ===== Summary Modal & Peta Hasil =====
+  function destroySummaryMap(){
+    if(summaryMap){
+      try{ summaryMap.remove(); }catch(e){}
+      summaryMap=null; summaryTileLayer=null; summaryRouteLayer=null;
+    }
+  }
+
+  function renderSummaryRouteView(){
+    if(!lastSummaryData) return;
+    const pts=lastSummaryData.route;
+    const hasRoute=Array.isArray(pts)&&pts.length>=2;
+    sumRouteSection.classList.toggle('visible',hasRoute);
+    if(!hasRoute){ destroySummaryMap(); return; }
+
+    const canMap=hasLeaflet();
+    tabSumMap.disabled=!canMap;
+    if(!canMap&&sumRouteMode==='map') sumRouteMode='silhouette';
+
+    tabSumMap.classList.toggle('active',sumRouteMode==='map');
+    tabSumSil.classList.toggle('active',sumRouteMode==='silhouette');
+
+    if(sumRouteMode==='map'&&canMap){
+      summaryMapEl.style.display='block';
+      summaryRouteCanvas.style.display='none';
+      sumRouteHint.textContent=`${pts.length} titik rute terekam • Geser/zoom untuk detail`;
+      setTimeout(()=>{
+        if(!summaryModal.classList.contains('open')||sumRouteMode!=='map') return;
+        destroySummaryMap();
+        summaryMap=L.map(summaryMapEl,{zoomControl:true,attributionControl:true});
+        summaryTileLayer=L.tileLayer(outdoorMode?TILE_DARK:TILE_LIGHT,{attribution:TILE_ATTR,maxZoom:19}).addTo(summaryMap);
+        summaryRouteLayer=L.layerGroup().addTo(summaryMap);
+        const segs=buildRouteSegments(pts);
+        for(const seg of segs){
+          L.polyline(seg.coords,{
+            color:getRouteColor(seg.phase,outdoorMode),
+            weight:5,
+            opacity:0.95,
+            lineCap:'round',
+            lineJoin:'round'
+          }).addTo(summaryRouteLayer);
+        }
+        const sp=[pts[0][0],pts[0][1]];
+        const ep=[pts[pts.length-1][0],pts[pts.length-1][1]];
+        L.circleMarker(sp,{radius:6,fillColor:'#22c55e',fillOpacity:1,color:'#ffffff',weight:2}).addTo(summaryRouteLayer);
+        L.circleMarker(ep,{radius:6.5,fillColor:'#fc5200',fillOpacity:1,color:'#ffffff',weight:2}).addTo(summaryRouteLayer);
+        const bounds=L.latLngBounds(pts.map(p=>[p[0],p[1]]));
+        summaryMap.fitBounds(bounds,{padding:[26,26],maxZoom:17});
+        setTimeout(()=>{ if(summaryMap) summaryMap.invalidateSize(); },160);
+      },60);
+    } else {
+      destroySummaryMap();
+      summaryMapEl.style.display='none';
+      summaryRouteCanvas.style.display='block';
+      sumRouteHint.textContent=canMap?'Tampilan siluet minimalis ala Strava':'Mode offline • Siluet rute tetap tampil';
+      setTimeout(()=>drawRouteOnCanvas(summaryRouteCanvas,pts,{dark:outdoorMode}),40);
+    }
+  }
+
+  tabSumMap.addEventListener('click',()=>{ if(!hasLeaflet()) return; sumRouteMode='map'; renderSummaryRouteView(); });
+  tabSumSil.addEventListener('click',()=>{ sumRouteMode='silhouette'; renderSummaryRouteView(); });
+
+  function openSummaryModal(data){
+    lastSummaryData=data;
+    sumPill.textContent=data.early?'SESI DISELESAIKAN':'TARGET TERCAPAI';
+    sumDate.textContent=data.date;
+    sumDistance.textContent=data.distanceKm||'0.00';
+    sumPace.textContent=data.pace||'--:--';
+    sumDuration.textContent=data.totalTime;
+    sumSets.textContent=data.sets;
+    sumRatio.innerHTML=`Pola: <strong>${data.ratio}</strong>`;
+    copySummaryBtn.textContent='Salin Hasil';
+    sumRouteMode=hasLeaflet()?'map':'silhouette';
+    summaryModal.classList.add('open');
+    renderSummaryRouteView();
+  }
+  function closeSummaryModal(){
+    destroySummaryMap();
+    summaryModal.classList.remove('open');
+  }
+
+  // ===== Ekspor Kartu PNG Ala Strava (Canvas Murni, Bebas CORS) =====
+  function generateResultCardCanvas(data,transparent){
+    const W=1080, H=1350;
+    const c=document.createElement('canvas'); c.width=W; c.height=H;
+    const ctx=c.getContext('2d');
+    const clearShadow=()=>{ ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetX=0; ctx.shadowOffsetY=0; };
+    const applyShadow=()=>{
+      if(transparent){ ctx.shadowColor='rgba(0,0,0,0.68)'; ctx.shadowBlur=18; ctx.shadowOffsetX=0; ctx.shadowOffsetY=3; }
+      else clearShadow();
+    };
+
+    if(!transparent){
+      const bg=ctx.createLinearGradient(0,0,0,H);
+      bg.addColorStop(0,'#09090b'); bg.addColorStop(1,'#141418');
+      ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+      const glow=ctx.createRadialGradient(W/2,470,40,W/2,470,420);
+      glow.addColorStop(0,'rgba(252,82,0,0.18)'); glow.addColorStop(1,'rgba(252,82,0,0)');
+      ctx.fillStyle=glow; ctx.fillRect(0,0,W,H);
+      ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=4;
+      ctx.strokeRect(24,24,W-48,H-48);
+    }
+
+    const font=' -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+    ctx.textAlign='center';
+
+    // Header
+    applyShadow();
+    ctx.fillStyle='#fc5200';
+    ctx.font=`800 30px${font}`;
+    ctx.fillText('INTERVAL RUN PRO',W/2,98);
+    ctx.fillStyle='rgba(255,255,255,0.85)';
+    ctx.font=`600 26px${font}`;
+    ctx.fillText(data.date||'',W/2,144);
+
+    // Visual Tengah: Rute atau Ring Minimalis (Indoor)
+    const pts=data.route;
+    const hasRoute=Array.isArray(pts)&&pts.length>=2;
+    if(hasRoute){
+      const smoothed=smoothRouteForDisplay(pts);
+      const xy=projectRoutePoints(smoothed,120,210,W-240,540);
+      ctx.lineCap='round'; ctx.lineJoin='round';
+      ctx.lineWidth=14;
+      applyShadow();
+      for(let i=1;i<xy.length;i++){
+        ctx.beginPath();
+        ctx.moveTo(xy[i-1][0],xy[i-1][1]);
+        ctx.lineTo(xy[i][0],xy[i][1]);
+        ctx.strokeStyle=xy[i][2]===1?'#fc5200':'rgba(255,255,255,0.92)';
+        ctx.stroke();
+      }
+      clearShadow();
+      const s=xy[0], e=xy[xy.length-1];
+      ctx.beginPath(); ctx.arc(s[0],s[1],14,0,Math.PI*2);
+      ctx.fillStyle='#22c55e'; ctx.fill();
+      ctx.lineWidth=5; ctx.strokeStyle='#ffffff'; ctx.stroke();
+
+      ctx.beginPath(); ctx.arc(e[0],e[1],15,0,Math.PI*2);
+      ctx.fillStyle='#fc5200'; ctx.fill();
+      ctx.lineWidth=5; ctx.strokeStyle='#ffffff'; ctx.stroke();
+
+      // Legend
+      applyShadow();
+      ctx.textAlign='left'; ctx.font=`700 24px${font}`;
+      ctx.fillStyle='#fc5200'; ctx.beginPath(); ctx.arc(W/2-125,796,9,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#ffffff'; ctx.fillText('Lari',W/2-104,804);
+      ctx.fillStyle='rgba(255,255,255,0.92)'; ctx.beginPath(); ctx.arc(W/2+28,796,9,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#ffffff'; ctx.fillText('Jalan',W/2+49,804);
+      ctx.textAlign='center';
+    } else {
+      applyShadow();
+      ctx.beginPath(); ctx.arc(W/2,490,190,0,Math.PI*2);
+      ctx.strokeStyle='rgba(255,255,255,0.18)'; ctx.lineWidth=22; ctx.stroke();
+      ctx.beginPath(); ctx.arc(W/2,490,190,-Math.PI/2,Math.PI*1.15);
+      ctx.strokeStyle='#fc5200'; ctx.lineWidth=22; ctx.lineCap='round'; ctx.stroke();
+      ctx.fillStyle='#ffffff'; ctx.font=`900 104px${font}`;
+      ctx.fillText(String(data.sets||1),W/2,510);
+      ctx.fillStyle='rgba(255,255,255,0.78)'; ctx.font=`800 32px${font}`;
+      ctx.fillText('INTERVAL SET',W/2,566);
+    }
+
+    // Statistik Utama Ala Strava
+    applyShadow();
+    ctx.fillStyle='rgba(255,255,255,0.72)';
+    ctx.font=`700 26px${font}`;
+    ctx.fillText('JARAK',W/2,882);
+    ctx.fillStyle='#ffffff';
+    ctx.font=`900 118px${font}`;
+    ctx.fillText(`${data.distanceKm||'0.00'}`,W/2,992);
+    ctx.fillStyle='#fc5200';
+    ctx.font=`800 32px${font}`;
+    ctx.fillText('KILOMETER',W/2,1034);
+
+    // 2 Kolom Bawah: Pace & Waktu
+    ctx.fillStyle='rgba(255,255,255,0.72)';
+    ctx.font=`700 24px${font}`;
+    ctx.fillText('PACE RATA-RATA',W*0.30,1110);
+    ctx.fillText('TOTAL WAKTU',W*0.70,1110);
+
+    ctx.fillStyle='#ffffff';
+    ctx.font=`900 66px${font}`;
+    ctx.fillText(`${data.pace||'--:--'}`,W*0.30,1176);
+    ctx.fillText(`${data.totalTime||'00:00'}`,W*0.70,1176);
+
+    ctx.fillStyle='rgba(255,255,255,0.78)';
+    ctx.font=`700 24px${font}`;
+    ctx.fillText(`per km`,W*0.30,1208);
+    ctx.fillText(`${data.sets||1} Set`,W*0.70,1208);
+
+    // Meta & Credit
+    ctx.fillStyle='rgba(255,255,255,0.78)';
+    ctx.font=`600 24px${font}`;
+    ctx.fillText(data.ratio||'',W/2,1268);
+    ctx.fillStyle='rgba(255,255,255,0.55)';
+    ctx.font=`700 22px${font}`;
+    ctx.fillText('by haemin',W/2,1308);
+    clearShadow();
+    return c;
+  }
+
+  function exportResultPng(transparent){
+    if(!lastSummaryData) return;
+    const canvas=generateResultCardCanvas(lastSummaryData,transparent);
+    const fname=`interval-run-${transparent?'transparan':'gelap'}-${Date.now()}.png`;
+    canvas.toBlob(async(blob)=>{
+      if(!blob){ alert('Gagal membuat gambar.'); return; }
+      const file=new File([blob],fname,{type:'image/png'});
+      let shared=false;
+      try{
+        if(navigator.canShare&&navigator.canShare({files:[file]})){
+          await navigator.share({files:[file],title:'Hasil Latihan — Interval Run Pro'});
+          shared=true;
+        }
+      }catch(e){
+        if(e&&e.name==='AbortError') return;
+      }
+      if(shared) return;
+
+      const dataUrl=canvas.toDataURL('image/png');
+      try{
+        const a=document.createElement('a');
+        a.href=dataUrl; a.download=fname;
+        document.body.appendChild(a); a.click(); a.remove();
+      }catch(e){}
+
+      // Tampilkan pratinjau agar tetap bisa tekan-tahan simpan di WebView Android
+      pngPreviewImg.src=dataUrl;
+      pngPreviewStage.classList.toggle('checker',transparent);
+      pngPreviewTitle.textContent=transparent?'Kartu PNG Transparan':'Kartu PNG Gelap';
+      pngPreviewHint.textContent=transparent
+        ?'Kotak abu-abu menandakan latar transparan. Tekan & tahan gambar jika tidak otomatis tersimpan.'
+        :'Tekan & tahan gambar jika tidak otomatis tersimpan ke perangkat.';
+      pngPreviewModal.classList.add('open');
+    },'image/png');
+  }
+
+  exportPngTransBtn.addEventListener('click',()=>exportResultPng(true));
+  exportPngDarkBtn.addEventListener('click',()=>exportResultPng(false));
+  closePngPreviewBtn.addEventListener('click',()=>pngPreviewModal.classList.remove('open'));
+
+  // ===== GPS & Perekaman Rute =====
+  function onGpsPoint(latitude,longitude,accuracy,timestamp){
+    if(isRunning&&Date.now()-lastTickTime>=1000){ try{ tick(); }catch(e){} }
+    if(currentPhase==='DONE') return;
+    if(!Number.isFinite(latitude)||!Number.isFinite(longitude)) return;
+    const acc=Number.isFinite(accuracy)?accuracy:999;
+    if(acc>40){ gpsStatusBadge.textContent=`Sinyal Lemah (±${Math.round(acc)}m)`; return; }
+    gpsStatusBadge.textContent=`GPS Akurat (±${Math.round(acc)}m)`;
+    if(!isRunning) return;
+
+    const ts=(Number.isFinite(timestamp)&&timestamp>0)?timestamp:Date.now();
+    const phaseCode=currentPhase==='WALK'?0:1;
+
+    if(lastCoords){
+      const dtSec=(ts-lastCoords.timestamp)/1000;
+      if(dtSec<=0) return; // cegah timestamp duplikat / mundur
+      const seg=haversineKm(lastCoords.lat,lastCoords.lon,latitude,longitude);
+      const speed=seg/(dtSec/3600);
+      if(seg>=0.003&&speed<=45){
+        totalDistanceKm+=seg;
+        lastCoords={lat:latitude,lon:longitude,timestamp:ts};
+
+        // Rekam titik rute dengan filter sedikit lebih ketat agar garis rapi
+        const lastRP=routePoints[routePoints.length-1];
+        const phaseChanged=lastRP&&lastRP[2]!==phaseCode;
+        const distFromRoutePt=lastRouteCoords?haversineKm(lastRouteCoords.lat,lastRouteCoords.lon,latitude,longitude):Infinity;
+        if(acc<=30&&(phaseChanged||distFromRoutePt>=0.005)){
+          routePoints.push([round5(latitude),round5(longitude),phaseCode]);
+          lastRouteCoords={lat:latitude,lon:longitude};
+          if(routePoints.length>MAX_ROUTE_POINTS+200) routePoints=compactRoutePoints(routePoints);
+          syncLiveMap(false);
+        }
+
+        const ck=Math.floor(totalDistanceKm);
+        if(ck>lastAnnouncedKm){
+          lastAnnouncedKm=ck;
+          speak(`Jarak tempuh ${ck} kilometer. Pace rata-rata ${formatSpokenPace(totalElapsed,totalDistanceKm)}.`);
+        }
+
+        // Langsung selesaikan saat target jarak tercapai tanpa menunggu tick berikutnya
+        if(targetMode==='distance'&&gpsEnabled&&totalDistanceKm>=targetKm&&currentPhase!=='DONE'&&isStarted){
+          syncElapsedNow();
+          speak(`Target ${targetKm} kilometer tercapai. Hebat!`);
+          finishWorkout(false);
+          return;
+        }
+        updateGpsUI();
+      }
+    } else {
+      lastCoords={lat:latitude,lon:longitude,timestamp:ts};
+      routePoints.push([round5(latitude),round5(longitude),phaseCode]);
+      lastRouteCoords={lat:latitude,lon:longitude};
+      syncLiveMap(true);
+    }
+  }
+
+  function startGpsTracking(){
+    if(!gpsEnabled) return;
+    gpsStatusBadge.textContent='Mencari Sinyal GPS...';
+    lastCoords=null;
+    const bg=nativeGeo();
+    if(bg){
+      nativeActive=true;
+      bg.addWatcher({
+        backgroundTitle:'Interval Run Pro',
+        backgroundMessage:'Merekam jarak & jalur latihan',
+        requestPermissions:true,
+        stale:false,
+        distanceFilter:3
+      },(loc,err)=>{
+        if(err){
+          gpsStatusBadge.textContent=err.code==='NOT_AUTHORIZED'
+            ?'Izin GPS Ditolak (cek Pengaturan > Aplikasi)'
+            :'GPS Error';
+          return;
+        }
+        onGpsPoint(loc.latitude,loc.longitude,loc.accuracy,loc.time);
+      }).then(id=>{
+        if(nativeActive) nativeWatchId=id;
+        else bg.removeWatcher({id});
+      }).catch(()=>{ gpsStatusBadge.textContent='Gagal Memulai GPS Native'; });
+      return;
+    }
+    if(!('geolocation' in navigator)){ gpsStatusBadge.textContent='GPS Tidak Didukung'; return; }
+    gpsWatchId=navigator.geolocation.watchPosition((pos)=>{
+      onGpsPoint(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy,pos.timestamp);
+    },(err)=>{
+      gpsStatusBadge.textContent=err.code===1?'Izin GPS Ditolak':err.code===2?'Sinyal GPS Hilang':'GPS Timeout';
+    },{enableHighAccuracy:true,maximumAge:3000,timeout:10000});
+  }
+
+  function stopGpsTracking(){
+    nativeActive=false;
+    const bg=nativeGeo();
+    if(bg&&nativeWatchId!==null){ bg.removeWatcher({id:nativeWatchId}); nativeWatchId=null; }
+    if(gpsWatchId!==null&&'geolocation' in navigator){ navigator.geolocation.clearWatch(gpsWatchId); gpsWatchId=null; }
+    lastCoords=null;
+  }
+
+  function updateGpsUI(){
+    distanceDisplay.textContent=totalDistanceKm.toFixed(2);
+    paceDisplay.textContent=gpsEnabled?formatPace(totalElapsed,totalDistanceKm):'--:--';
+  }
+
+  // ===== Audio, Suara & WakeLock =====
+  function playBeep(freq=800,duration=0.15,count=1){
+    try{
+      if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      if(audioCtx.state==='suspended') audioCtx.resume();
+      for(let i=0;i<count;i++){
+        const t=audioCtx.currentTime+i*(duration+0.08);
+        const o=audioCtx.createOscillator();
+        const g=audioCtx.createGain();
+        o.type='sine'; o.frequency.setValueAtTime(freq,t);
+        g.gain.setValueAtTime(0.35,t);
+        g.gain.exponentialRampToValueAtTime(0.001,t+duration);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t); o.stop(t+duration);
+      }
+    }catch(e){}
+  }
+
+  function speak(text){
+    if(!voiceEnabled) return;
+    try{
+      const tts=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.Plugins.TextToSpeech;
+      if(tts){ tts.stop().catch(()=>{}); tts.speak({text,lang:'id-ID',rate:1.05,volume:1.0}).catch(()=>{}); return; }
+    }catch(e){}
+    if(!('speechSynthesis' in window)) return;
+    try{
+      window.speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(text); u.lang='id-ID'; u.rate=1.05;
+      window.speechSynthesis.speak(u);
+    }catch(e){}
+  }
+
+  async function requestWakeLock(){ try{ if('wakeLock' in navigator) wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} }
+
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){
+      if(isRunning) hiddenSince=Date.now();
+    } else {
+      if(isRunning){
+        requestWakeLock();
+        const gap=hiddenSince?Math.round((Date.now()-hiddenSince)/1000):0;
+        // Hanya tampilkan peringatan di browser web; di APK native background service tetap merekam
+        if(!nativeGeo()&&hiddenSince&&gap>=5){
+          gpsStatusBadge.textContent=`Layar mati ${gap} dtk, jarak bisa kurang`;
+        }
+        hiddenSince=0;
+      }
+      if(liveMapOpen){
+        if(liveMap) liveMap.invalidateSize();
+        if(mapDirty) syncLiveMap(false);
+      }
+    }
+  });
+
+  function reviveTimer(){
+    if(!isRunning) return;
+    clearInterval(timerId); timerId=setInterval(tick,250);
+    try{ tick(); }catch(e){}
+  }
+  ['focus','resume','pageshow'].forEach(ev=>window.addEventListener(ev,reviveTimer));
+  document.addEventListener('resume',reviveTimer);
+  setInterval(()=>{ if(isRunning&&Date.now()-lastTickTime>3000) reviveTimer(); },2000);
+
+  function setLock(on){
+    isLocked=on;
+    const el=document.getElementById('lockScreen');
+    el.style.display=on?'flex':'none';
+    clearInterval(lkTimer);
+    if(on){
+      const upd=()=>{
+        document.getElementById('lkPhase').textContent=phaseBadge.textContent;
+        document.getElementById('lkTime').textContent=intervalDisplay.textContent;
+        document.getElementById('lkMetrics').textContent=distanceDisplay.textContent+' km  |  '+paceDisplay.textContent+' /km';
+      };
+      upd(); lkTimer=setInterval(upd,500); requestWakeLock();
+    } else if(liveMapOpen){
+      if(liveMap) liveMap.invalidateSize();
+      if(mapDirty) syncLiveMap(false);
+    }
+  }
+  lockBtn.addEventListener('click',()=>{ requestWakeLock(); setLock(true); });
+  const unlockBtn=document.getElementById('unlockBtn');
+  const startHold=e=>{ e.preventDefault(); lkHold=setTimeout(()=>setLock(false),1000); };
+  const stopHold=()=>clearTimeout(lkHold);
+  unlockBtn.addEventListener('pointerdown',startHold);
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>unlockBtn.addEventListener(ev,stopHold));
+  function releaseWakeLock(){ setLock(false); if(wakeLock){ wakeLock.release().catch(()=>{}); wakeLock=null; } }
+
+  // ===== Pengaturan & Riwayat =====
+  function saveSettings(){
+    try{
+      localStorage.setItem(STORAGE_KEY_SETTINGS,JSON.stringify({
+        run:runInput.value, walk:walkInput.value, target:targetInput.value,
+        targetKm:targetKmInput.value, targetMode, voiceEnabled, gpsEnabled, outdoorMode
+      }));
+    }catch(e){}
+  }
+  function loadSettings(){
+    try{
+      const raw=localStorage.getItem(STORAGE_KEY_SETTINGS); if(!raw) return;
+      const d=JSON.parse(raw);
+      if(d.run!==undefined) runInput.value=d.run;
+      if(d.walk!==undefined) walkInput.value=d.walk;
+      if(d.target!==undefined) targetInput.value=d.target;
+      if(d.targetKm!==undefined) targetKmInput.value=d.targetKm;
+      if(typeof d.voiceEnabled==='boolean') voiceEnabled=d.voiceEnabled;
+      if(typeof d.gpsEnabled==='boolean') gpsEnabled=d.gpsEnabled;
+      if(typeof d.outdoorMode==='boolean') outdoorMode=d.outdoorMode;
+      if(d.targetMode==='distance'&&gpsEnabled) targetMode='distance';
+    }catch(e){}
+  }
+
+  function getHistory(){ try{ return JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY))||[]; }catch(e){ return []; } }
+
+  function saveHistorySafe(list){
+    const trimmed=list.slice(0,30);
+    for(let attempt=0;attempt<35;attempt++){
+      try{
+        localStorage.setItem(STORAGE_KEY_HISTORY,JSON.stringify(trimmed));
+        return;
+      }catch(e){
+        // Buang array rute dari entri paling lama dulu agar angka riwayat tetap tersimpan
+        let stripped=false;
+        for(let i=trimmed.length-1;i>=0;i--){
+          if(trimmed[i]&&Array.isArray(trimmed[i].route)){
+            trimmed[i]=Object.assign({},trimmed[i],{route:null});
+            stripped=true;
+            break;
+          }
+        }
+        if(!stripped){
+          trimmed.pop();
+          if(trimmed.length===0) return;
+        }
+      }
+    }
+  }
+
+  function addHistoryEntry(early=false){
+    const h=getHistory(); const now=new Date();
+    const dateStr=now.toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    const hasDist=gpsEnabled&&totalDistanceKm>=0.02;
+    const savedRoute=(gpsEnabled&&routePoints.length>=2)?compactRoutePoints(routePoints):null;
+    const targetNote=targetMode==='distance'?` • Target ${targetKm} km`:'';
+    const entry={
+      date:dateStr,
+      totalTime:formatTime(totalElapsed),
+      ratio:`Lari ${formatTime(runSeconds)} / Jalan ${formatTime(walkSeconds)}${targetNote}`,
+      sets:setNumber,
+      distanceKm:hasDist?totalDistanceKm.toFixed(2):null,
+      pace:hasDist?formatPace(totalElapsed,totalDistanceKm):null,
+      route:savedRoute,
+      early
+    };
+    h.unshift(entry);
+    saveHistorySafe(h);
+    renderHistory();
+    return entry;
+  }
+
+  function renderHistory(){
+    const h=getHistory();
+    historyTitle.textContent=`Riwayat Latihan (${h.length} Sesi)`;
+    if(h.length===0){
+      historyList.innerHTML=`<div class="empty-history">Belum ada sesi selesai. Ayo mulai latihan pertama Anda!</div>`;
+      clearHistoryBtn.style.display='none';
+      return;
+    }
+    clearHistoryBtn.style.display='inline-block';
+    historyList.innerHTML=h.map((item,idx)=>{
+      const hasRoute=Array.isArray(item.route)&&item.route.length>=2;
+      return `
+        <div class="history-item" data-index="${idx}">
+          <div>
+            <strong>${item.date}</strong>
+            <span>${item.ratio} • ${item.sets} Set</span>
+          </div>
+          <div class="history-badges">
+            <div class="history-badge">${item.totalTime}</div>
+            ${item.distanceKm?`<div class="history-badge">${item.distanceKm} km • ${item.pace}/km</div>`:''}
+            ${hasRoute?`<div class="history-badge route-tag">Rute GPS</div>`:''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function readInputs(){
+    runSeconds=Math.round(Math.max(0.1,parseFloat(runInput.value)||2)*60);
+    walkSeconds=Math.round(Math.max(0.1,parseFloat(walkInput.value)||1)*60);
+    targetSeconds=Math.round(Math.max(0.5,parseFloat(targetInput.value)||20)*60);
+    targetKm=Math.max(0.5,parseFloat(targetKmInput.value)||3);
+    totalDuration=targetSeconds;
+    if(targetMode==='distance') totalPreview.textContent=`Target Latihan: ${targetKm} km`;
+    else totalPreview.textContent=`Target Latihan: ${formatSpokenDuration(totalDuration)}`;
+  }
+
+  function applyTogglesUI(){
+    voiceToggleBtn.textContent=voiceEnabled?'Suara: ON':'Suara: OFF';
+    voiceToggleBtn.classList.toggle('active',voiceEnabled);
+    gpsToggleBtn.textContent=gpsEnabled?'GPS: ON':'GPS: OFF';
+    gpsToggleBtn.classList.toggle('active',gpsEnabled);
+    gpsMetricsPanel.style.display=gpsEnabled?'grid':'none';
+    if(!gpsEnabled) gpsStatusBadge.textContent='GPS Nonaktif';
+    else if(!isRunning&&currentPhase!=='DONE') gpsStatusBadge.textContent='GPS Siap';
+    document.body.classList.toggle('outdoor',outdoorMode);
+    themeToggleBtn.textContent=outdoorMode?'Mode Terang':'Mode Gelap';
+    themeToggleBtn.classList.toggle('active',outdoorMode);
+    const meta=themeColorMeta.cloneNode();
+    meta.content=outdoorMode?'#000000':'#f7f7fa';
+    themeColorMeta.replaceWith(meta); themeColorMeta=meta;
+    document.documentElement.style.colorScheme=outdoorMode?'dark':'light';
+    document.documentElement.style.backgroundColor=meta.content;
+    targetTimeBtn.classList.toggle('active',targetMode==='time');
+    targetDistBtn.classList.toggle('active',targetMode==='distance');
+    targetTimeBox.style.display=targetMode==='time'?'flex':'none';
+    targetDistBox.style.display=targetMode==='distance'?'flex':'none';
+    updateMapTileThemes();
+    if(liveMapOpen) syncLiveMap(false);
+    if(summaryModal.classList.contains('open')) renderSummaryRouteView();
+  }
+
+  function updateUI(){
+    intervalDisplay.textContent=formatTime(phaseRemaining);
+    if(targetMode==='distance'){
+      const remKm=Math.max(0,targetKm-totalDistanceKm).toFixed(2);
+      remainingLabelWrap.innerHTML=`Sisa <strong>${remKm} km</strong>`;
+    } else {
+      remainingLabelWrap.innerHTML=`Sisa <strong>${formatTime(Math.max(0,totalDuration-totalElapsed))}</strong>`;
+    }
+    elapsedTotalDisplay.textContent=formatTime(totalElapsed);
+    updateGpsUI();
+    let pct=0;
+    if(targetMode==='distance'&&targetKm>0) pct=Math.min(100,(totalDistanceKm/targetKm)*100);
+    else pct=totalDuration>0?Math.min(100,(totalElapsed/totalDuration)*100):0;
+    ringFill.style.strokeDashoffset=100-pct;
+    ringFill.style.opacity=pct>0?1:0;
+    document.body.classList.toggle('running',isRunning);
+    document.body.classList.toggle('paused',isStarted&&!isRunning);
+    const root=document.documentElement;
+    if(!isStarted||currentPhase==='IDLE'){
+      root.style.setProperty('--accent','var(--idle)');
+      phaseBadge.textContent='SIAP';
+      cycleInfo.textContent=`Pola: Lari ${formatTime(runSeconds)} / Jalan ${formatTime(walkSeconds)} • Target ${targetMode==='distance'?targetKm+' KM':formatTime(targetSeconds)}`;
+    } else if(currentPhase==='RUN'){
+      root.style.setProperty('--accent','var(--run)');
+      phaseBadge.textContent='LARI';
+      cycleInfo.textContent=`Set ke-${setNumber} • Target: ${targetMode==='distance'?targetKm+' KM':formatTime(targetSeconds)}`;
+    } else if(currentPhase==='WALK'){
+      root.style.setProperty('--accent','var(--walk)');
+      phaseBadge.textContent='JALAN';
+      cycleInfo.textContent=`Set ke-${setNumber} • Berikutnya: Lari`;
+    } else if(currentPhase==='DONE'){
+      root.style.setProperty('--accent','var(--done)');
+      phaseBadge.textContent=isEarlyFinish?'SELESAI':'TERCAPAI';
+      cycleInfo.textContent=`Selesai ${setNumber} set • Total waktu ${formatTime(totalElapsed)}`;
+    }
+  }
+
+  // ===== Timer & Transisi Fase Akurat =====
+  function syncElapsedNow(){
+    const now=Date.now();
+    const deltaSec=Math.floor((now-lastTickTime)/1000);
+    if(deltaSec>0){
+      totalElapsed+=deltaSec;
+      lastTickTime+=deltaSec*1000;
+      if((currentPhase==='RUN'||currentPhase==='WALK')&&targetMode==='time'){
+        mainRemaining-=deltaSec;
+        if(mainRemaining<=60&&!announcedOneMin&&phaseRemaining>10){
+          announcedOneMin=true;
+          speak('Sisa satu menit latihan.');
+        }
+      }
+    }
+    return now;
+  }
+
+  function startPhaseTimer(seconds,overshootMs=0){
+    const durMs=Math.max(1000,seconds*1000-overshootMs);
+    phaseRemainingMs=durMs;
+    phaseRemaining=durMs/1000;
+    lastBeepSec=-1;
+    phaseEndTime=Date.now()+durMs;
+  }
+
+  function enterRun(isFirst=false,overshootMs=0){
+    currentPhase='RUN';
+    if(!isFirst) setNumber++;
+    const dur=Math.min(runSeconds,targetMode==='distance'?runSeconds:Math.max(1,mainRemaining));
+    startPhaseTimer(dur,overshootMs);
+    playBeep(1046,0.2,3);
+    if(navigator.vibrate) navigator.vibrate([300,100,300]);
+    speak(`Set ke ${setNumber}. Mulai lari selama ${formatSpokenDuration(dur)}.`);
+    updateUI();
+  }
+
+  function enterWalk(overshootMs=0){
+    currentPhase='WALK';
+    const dur=Math.min(walkSeconds,targetMode==='distance'?walkSeconds:Math.max(1,mainRemaining));
+    startPhaseTimer(dur,overshootMs);
+    playBeep(520,0.3,2);
+    if(navigator.vibrate) navigator.vibrate([200,100,200]);
+    speak(`Jalan kaki selama ${formatSpokenDuration(dur)}.`);
+    updateUI();
+  }
+
+  function finishWorkout(early=false){
+    clearInterval(timerId);
+    stopGpsTracking();
+    isRunning=false;
+    isEarlyFinish=early;
+    currentPhase='DONE';
+    phaseRemaining=0; phaseRemainingMs=0;
+    startPauseBtn.textContent='Selesai';
+    startPauseBtn.disabled=true;
+    skipBtn.disabled=true;
+    finishEarlyBtn.style.display='none';
+    releaseWakeLock();
+    if(gpsEnabled) gpsStatusBadge.textContent='Pelacakan Selesai';
+    if(liveMapOpen) syncLiveMap(false);
+    playBeep(660,0.15,1);
+    setTimeout(()=>playBeep(880,0.35,1),180);
+    if(navigator.vibrate) navigator.vibrate([400,150,400]);
+    const distReport=(gpsEnabled&&totalDistanceKm>=0.02)?` Total jarak ${totalDistanceKm.toFixed(2)} kilometer dengan pace rata-rata ${formatSpokenPace(totalElapsed,totalDistanceKm)}.`:'';
+    const intro=early?`Latihan diselesaikan dalam ${formatSpokenDuration(totalElapsed)}.`:`Selamat! Target latihan tercapai dalam ${formatSpokenDuration(totalElapsed)}.`;
+    speak(`${intro}${distReport}`);
+    const e=addHistoryEntry(early);
+    updateUI();
+    openSummaryModal(e);
+  }
+
+  function advancePhase(isManual=false,overshootMs=0){
+    if(currentPhase!=='RUN'&&currentPhase!=='WALK') return;
+    if(isManual){
+      if(targetMode==='distance'){
+        if(currentPhase==='RUN') enterWalk(0); else enterRun(false,0);
+        return;
+      }
+      const skipSec=Math.max(0,Math.ceil(phaseRemaining));
+      mainRemaining=Math.max(0,mainRemaining-skipSec);
+      totalDuration=Math.max(totalElapsed,totalDuration-skipSec);
+      if(mainRemaining<=0){ finishWorkout(false); return; }
+      if(currentPhase==='RUN') enterWalk(0); else enterRun(false,0);
+      return;
+    }
+
+    // Carry-over overshoot bila timer sempat tertunda saat HP diam di saku
+    let remOver=Math.max(0,overshootMs);
+    let nextPhase=currentPhase==='RUN'?'WALK':'RUN';
+    let guard=0;
+    while(guard++<60){
+      if(targetMode==='time'&&mainRemaining<=0){ finishWorkout(false); return; }
+      const rawDur=nextPhase==='RUN'?runSeconds:walkSeconds;
+      const dur=targetMode==='distance'?rawDur:Math.min(rawDur,Math.max(1,mainRemaining));
+      if(nextPhase==='RUN') setNumber++;
+      if(remOver>=dur*1000){
+        remOver-=dur*1000;
+        nextPhase=nextPhase==='RUN'?'WALK':'RUN';
+        continue;
+      }
+      currentPhase=nextPhase;
+      startPhaseTimer(dur,remOver);
+      if(currentPhase==='RUN'){
+        playBeep(1046,0.2,3);
+        if(navigator.vibrate) navigator.vibrate([300,100,300]);
+        speak(`Set ke ${setNumber}. Mulai lari selama ${formatSpokenDuration(dur-Math.round(remOver/1000))}.`);
+      } else {
+        playBeep(520,0.3,2);
+        if(navigator.vibrate) navigator.vibrate([200,100,200]);
+        speak(`Jalan kaki selama ${formatSpokenDuration(dur-Math.round(remOver/1000))}.`);
+      }
+      updateUI();
+      return;
+    }
     finishWorkout(false);
-    return;
   }
-  if(phaseRemaining>0&&phaseRemaining<=3&&phaseRemaining!==lastBeepSec){
-    lastBeepSec=phaseRemaining;
-    playBeep(740,0.12,1);
+
+  function tick(){
+    const now=syncElapsedNow();
+    if(targetMode==='time'&&mainRemaining<=0&&currentPhase!=='DONE'&&isStarted){
+      finishWorkout(false);
+      return;
+    }
+    if(targetMode==='distance'&&gpsEnabled&&totalDistanceKm>=targetKm&&currentPhase!=='DONE'&&isStarted){
+      speak(`Target ${targetKm} kilometer tercapai. Hebat!`);
+      finishWorkout(false);
+      return;
+    }
+    const remMs=phaseEndTime-now;
+    phaseRemainingMs=Math.max(0,remMs);
+    phaseRemaining=remMs/1000;
+    const secCeil=Math.ceil(phaseRemaining);
+    if(secCeil>0&&secCeil<=3&&secCeil!==lastBeepSec){
+      lastBeepSec=secCeil;
+      playBeep(740,0.12,1);
+    }
+    if(remMs<=0){
+      advancePhase(false,Math.abs(remMs));
+      return;
+    }
+    updateUI();
   }
-  if(phaseRemaining<=0){ advancePhase(false); return; }
-  updateUI();
-}
 
-allInputs.forEach(input=>{ input.addEventListener('input',()=>{ if(!isStarted){ readInputs(); saveSettings(); phaseRemaining=runSeconds; updateUI(); } }); });
-presetButtons.forEach(btn=>{ btn.addEventListener('click',()=>{ if(isStarted) return; runInput.value=btn.dataset.run; walkInput.value=btn.dataset.walk; targetInput.value=btn.dataset.target; readInputs(); saveSettings(); phaseRemaining=runSeconds; playBeep(750,0.08,1); updateUI(); }); });
-voiceToggleBtn.addEventListener('click',()=>{ voiceEnabled=!voiceEnabled; applyTogglesUI(); saveSettings(); if(voiceEnabled) speak('Panduan suara aktif.'); });
-gpsToggleBtn.addEventListener('click',()=>{
-  if(isStarted&&targetMode==='distance'){ alert('GPS tidak bisa dimatikan saat mode Target Jarak sedang berjalan.'); return; }
-  gpsEnabled=!gpsEnabled;
-  if(!gpsEnabled&&targetMode==='distance') targetMode='time';
-  applyTogglesUI(); saveSettings(); readInputs();
-  if(gpsEnabled&&isRunning) startGpsTracking(); else stopGpsTracking();
-  updateUI();
-});
-themeToggleBtn.addEventListener('click',()=>{ outdoorMode=!outdoorMode; applyTogglesUI(); saveSettings(); });
-
-startPauseBtn.addEventListener('click',()=>{
-  if(!isStarted){
-    readInputs(); saveSettings(); isStarted=true; isEarlyFinish=false; announcedOneMin=false; setNumber=1; mainRemaining=targetSeconds; totalElapsed=0; totalDistanceKm=0; lastAnnouncedKm=0;
-    allInputs.forEach(i=>i.disabled=true); presetButtons.forEach(b=>b.disabled=true); targetTimeBtn.disabled=true; targetDistBtn.disabled=true; skipBtn.disabled=false;
-    enterRun(true);
+  function copyTextFallback(txt){
+    const ta=document.createElement('textarea');
+    ta.value=txt; ta.setAttribute('readonly','');
+    ta.style.position='fixed'; ta.style.left='-9999px';
+    document.body.appendChild(ta); ta.select();
+    let ok=false;
+    try{ ok=document.execCommand('copy'); }catch(e){}
+    ta.remove();
+    return ok;
   }
-  if(!isRunning){
-    isRunning=true; startPauseBtn.textContent='Jeda'; finishEarlyBtn.style.display='none'; requestWakeLock(); if(gpsEnabled) startGpsTracking();
-    lastTickTime=Date.now(); phaseEndTime=lastTickTime+phaseRemaining*1000;
-    timerId=setInterval(tick,250);
-  } else {
-    isRunning=false; startPauseBtn.textContent='Lanjut'; finishEarlyBtn.style.display='block'; releaseWakeLock(); stopGpsTracking(); if(gpsEnabled) gpsStatusBadge.textContent='GPS Dijeda'; clearInterval(timerId); speak('Latihan dijeda.');
-  }
-  updateUI();
-});
-finishEarlyBtn.addEventListener('click',()=>{ if(isStarted&&!isRunning&&currentPhase!=='DONE') finishWorkout(true); });
-skipBtn.addEventListener('click',()=>{ if(isStarted&&currentPhase!=='DONE') advancePhase(true); });
-resetBtn.addEventListener('click',()=>{
-  clearInterval(timerId); releaseWakeLock(); stopGpsTracking(); closeSummaryModal(); if('speechSynthesis' in window) window.speechSynthesis.cancel();
-  isRunning=false; isStarted=false; isEarlyFinish=false; announcedOneMin=false; currentPhase='IDLE'; setNumber=1; totalDistanceKm=0; lastAnnouncedKm=0;
-  allInputs.forEach(i=>i.disabled=false); presetButtons.forEach(b=>b.disabled=false); targetTimeBtn.disabled=false; targetDistBtn.disabled=false; startPauseBtn.disabled=false; skipBtn.disabled=true; finishEarlyBtn.style.display='none'; startPauseBtn.textContent='Mulai';
-  readInputs(); phaseRemaining=runSeconds; mainRemaining=targetSeconds; totalElapsed=0; applyTogglesUI(); updateUI();
-});
-clearHistoryBtn.addEventListener('click',()=>{ localStorage.removeItem(STORAGE_KEY_HISTORY); renderHistory(); });
-historyList.addEventListener('click',(e)=>{ const el=e.target.closest('.history-item'); if(!el) return; const h=getHistory(); if(h[parseInt(el.dataset.index,10)]) openSummaryModal(h[parseInt(el.dataset.index,10)]); });
-closeSummaryBtn.addEventListener('click',closeSummaryModal);
-copySummaryBtn.addEventListener('click',async()=>{
-  if(!lastSummaryData) return;
-  const dt=lastSummaryData.distanceKm?`${lastSummaryData.distanceKm} km`:'0.00 km (Indoor/GPS Off)';
-  const pt=lastSummaryData.pace?`${lastSummaryData.pace} /km`:'--:--';
-  const txt=[
-    `Hasil Latihan — Interval Run Pro`,
-    `Tanggal: ${lastSummaryData.date}`,
-    `Jarak: ${dt}`,
-    `Pace Rata-rata: ${pt}`,
-    `Total Waktu: ${lastSummaryData.totalTime}`,
-    `Selesai: ${lastSummaryData.sets} Set (${lastSummaryData.ratio})`
-  ].join('\n');
-  try{ await navigator.clipboard.writeText(txt); copySummaryBtn.textContent='Tersalin!'; setTimeout(()=>copySummaryBtn.textContent='Salin Hasil',2000); }catch(e){ copySummaryBtn.textContent='Gagal Menyalin'; }
-});
 
-targetTimeBtn.addEventListener('click',()=>{ if(isStarted) return; targetMode='time'; applyTogglesUI(); saveSettings(); readInputs(); updateUI(); });
-targetDistBtn.addEventListener('click',()=>{ if(isStarted) return; if(!gpsEnabled){ alert('Nyalakan GPS dulu untuk memakai target jarak!'); return; } targetMode='distance'; targetKm=Math.max(0.5,parseFloat(targetKmInput.value)||3); applyTogglesUI(); saveSettings(); readInputs(); updateUI(); });
+  // ===== Event Listeners =====
+  allInputs.forEach(input=>{
+    input.addEventListener('input',()=>{
+      if(!isStarted){ readInputs(); saveSettings(); phaseRemaining=runSeconds; phaseRemainingMs=runSeconds*1000; updateUI(); }
+    });
+  });
 
-loadSettings(); applyTogglesUI(); readInputs(); phaseRemaining=runSeconds; mainRemaining=targetSeconds; renderHistory(); updateUI();
-</script>
+  presetButtons.forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      if(isStarted) return;
+      runInput.value=btn.dataset.run;
+      walkInput.value=btn.dataset.walk;
+      targetInput.value=btn.dataset.target;
+      readInputs(); saveSettings();
+      phaseRemaining=runSeconds; phaseRemainingMs=runSeconds*1000;
+      playBeep(750,0.08,1);
+      updateUI();
+    });
+  });
+
+  voiceToggleBtn.addEventListener('click',()=>{
+    voiceEnabled=!voiceEnabled; applyTogglesUI(); saveSettings();
+    if(voiceEnabled) speak('Panduan suara aktif.');
+  });
+
+  gpsToggleBtn.addEventListener('click',()=>{
+    if(isStarted&&targetMode==='distance'){ alert('GPS tidak bisa dimatikan saat mode Target Jarak sedang berjalan.'); return; }
+    gpsEnabled=!gpsEnabled;
+    if(!gpsEnabled&&targetMode==='distance') targetMode='time';
+    applyTogglesUI(); saveSettings(); readInputs();
+    if(gpsEnabled&&isRunning) startGpsTracking(); else stopGpsTracking();
+    updateUI();
+  });
+
+  themeToggleBtn.addEventListener('click',()=>{
+    outdoorMode=!outdoorMode; applyTogglesUI(); saveSettings();
+  });
+
+  startPauseBtn.addEventListener('click',()=>{
+    if(!isStarted){
+      readInputs(); saveSettings();
+      isStarted=true; isEarlyFinish=false; announcedOneMin=false;
+      setNumber=1; mainRemaining=targetSeconds; totalElapsed=0;
+      totalDistanceKm=0; lastAnnouncedKm=0; routePoints=[]; lastRouteCoords=null;
+      followUser=true; recenterMapBtn.classList.add('locked'); recenterMapBtn.textContent='Ikuti';
+      clearLiveMapRoute();
+      allInputs.forEach(i=>i.disabled=true);
+      presetButtons.forEach(b=>b.disabled=true);
+      targetTimeBtn.disabled=true; targetDistBtn.disabled=true;
+      skipBtn.disabled=false;
+      lastTickTime=Date.now();
+      enterRun(true,0);
+    }
+    if(!isRunning){
+      isRunning=true;
+      startPauseBtn.textContent='Jeda';
+      finishEarlyBtn.style.display='none';
+      requestWakeLock();
+      if(gpsEnabled) startGpsTracking();
+      lastTickTime=Date.now();
+      phaseEndTime=lastTickTime+phaseRemainingMs;
+      timerId=setInterval(tick,250);
+    } else {
+      syncElapsedNow();
+      phaseRemainingMs=Math.max(0,phaseEndTime-Date.now());
+      phaseRemaining=phaseRemainingMs/1000;
+      isRunning=false;
+      startPauseBtn.textContent='Lanjut';
+      finishEarlyBtn.style.display='block';
+      releaseWakeLock();
+      stopGpsTracking();
+      if(gpsEnabled) gpsStatusBadge.textContent='GPS Dijeda';
+      clearInterval(timerId);
+      speak('Latihan dijeda.');
+    }
+    updateUI();
+  });
+
+  finishEarlyBtn.addEventListener('click',()=>{ if(isStarted&&!isRunning&&currentPhase!=='DONE') finishWorkout(true); });
+  skipBtn.addEventListener('click',()=>{ if(isStarted&&currentPhase!=='DONE') advancePhase(true,0); });
+
+  resetBtn.addEventListener('click',()=>{
+    clearInterval(timerId); releaseWakeLock(); stopGpsTracking(); closeSummaryModal();
+    if('speechSynthesis' in window) window.speechSynthesis.cancel();
+    isRunning=false; isStarted=false; isEarlyFinish=false; announcedOneMin=false;
+    currentPhase='IDLE'; setNumber=1;
+    totalDistanceKm=0; lastAnnouncedKm=0; routePoints=[]; lastRouteCoords=null;
+    followUser=true; recenterMapBtn.classList.add('locked'); recenterMapBtn.textContent='Ikuti';
+    clearLiveMapRoute();
+    allInputs.forEach(i=>i.disabled=false);
+    presetButtons.forEach(b=>b.disabled=false);
+    targetTimeBtn.disabled=false; targetDistBtn.disabled=false;
+    startPauseBtn.disabled=false; skipBtn.disabled=true;
+    finishEarlyBtn.style.display='none';
+    startPauseBtn.textContent='Mulai';
+    readInputs();
+    phaseRemaining=runSeconds; phaseRemainingMs=runSeconds*1000;
+    mainRemaining=targetSeconds; totalElapsed=0;
+    applyTogglesUI(); updateUI();
+  });
+
+  clearHistoryBtn.addEventListener('click',()=>{ localStorage.removeItem(STORAGE_KEY_HISTORY); renderHistory(); });
+  historyList.addEventListener('click',(e)=>{
+    const el=e.target.closest('.history-item'); if(!el) return;
+    const h=getHistory();
+    const item=h[parseInt(el.dataset.index,10)];
+    if(item) openSummaryModal(item);
+  });
+
+  closeSummaryBtn.addEventListener('click',closeSummaryModal);
+  copySummaryBtn.addEventListener('click',async()=>{
+    if(!lastSummaryData) return;
+    const dt=lastSummaryData.distanceKm?`${lastSummaryData.distanceKm} km`:'0.00 km (Indoor/GPS Off)';
+    const pt=lastSummaryData.pace?`${lastSummaryData.pace} /km`:'--:--';
+    const txt=[
+      `Hasil Latihan — Interval Run Pro`,
+      `Tanggal: ${lastSummaryData.date}`,
+      `Jarak: ${dt}`,
+      `Pace Rata-rata: ${pt}`,
+      `Total Waktu: ${lastSummaryData.totalTime}`,
+      `Selesai: ${lastSummaryData.sets} Set (${lastSummaryData.ratio})`
+    ].join('\n');
+    let copied=false;
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        await navigator.clipboard.writeText(txt); copied=true;
+      }
+    }catch(e){}
+    if(!copied) copied=copyTextFallback(txt);
+    copySummaryBtn.textContent=copied?'Tersalin!':'Gagal Menyalin';
+    setTimeout(()=>copySummaryBtn.textContent='Salin Hasil',2000);
+  });
+
+  targetTimeBtn.addEventListener('click',()=>{ if(isStarted) return; targetMode='time'; applyTogglesUI(); saveSettings(); readInputs(); updateUI(); });
+  targetDistBtn.addEventListener('click',()=>{
+    if(isStarted) return;
+    if(!gpsEnabled){ alert('Nyalakan GPS dulu untuk memakai target jarak!'); return; }
+    targetMode='distance'; targetKm=Math.max(0.5,parseFloat(targetKmInput.value)||3);
+    applyTogglesUI(); saveSettings(); readInputs(); updateUI();
+  });
+
+  loadSettings(); applyTogglesUI(); readInputs();
+  phaseRemaining=runSeconds; phaseRemainingMs=runSeconds*1000;
+  mainRemaining=targetSeconds;
+  renderHistory(); updateUI();
+  </script>
 </body>
 </html>
