@@ -293,6 +293,10 @@
       font-size: 0.68rem;
       font-weight: 700;
     }
+    .leaflet-container { background: var(--surface); }
+    body.outdoor .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(92%) saturate(70%);
+    }
     body.outdoor .leaflet-bar a {
       background: #1b1b1d;
       color: #fff;
@@ -745,7 +749,7 @@
       <div class="card">
         <div class="top-bar">
           <div class="title-row">
-            <h1>Interval Run Pro</h1>
+            <h1> Interval Run Pro</h1>
           </div>
           <div class="quick-toggles">
             <button type="button" class="chip-btn active" id="voiceToggleBtn">Suara: ON</button>
@@ -928,9 +932,8 @@
   const STORAGE_KEY_SETTINGS='interval_run_pro_settings_v3';
   const STORAGE_KEY_HISTORY='interval_run_pro_history_v1';
   const MAX_ROUTE_POINTS=1200;
-  const TILE_LIGHT='https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-  const TILE_DARK='https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-  const TILE_ATTR='&copy; OpenStreetMap &copy; CARTO';
+  const TILE_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const TILE_ATTR='&copy; OpenStreetMap contributors';
 
   const runInput=document.getElementById('runMinutes');
   const walkInput=document.getElementById('walkMinutes');
@@ -1173,7 +1176,7 @@
     recenterMapBtn.style.display='inline-block';
     if(!liveMap){
       liveMap=L.map(liveMapEl,{zoomControl:true,attributionControl:true}).setView([-2.5,118.0],5);
-      liveTileLayer=L.tileLayer(outdoorMode?TILE_DARK:TILE_LIGHT,{attribution:TILE_ATTR,maxZoom:19}).addTo(liveMap);
+      liveTileLayer=L.tileLayer(TILE_URL,{attribution:TILE_ATTR,maxZoom:19}).addTo(liveMap);
       liveRouteLayer=L.layerGroup().addTo(liveMap);
       liveMap.on('dragstart',()=>{
         followUser=false;
@@ -1184,14 +1187,7 @@
     return true;
   }
 
-  function updateMapTileThemes(){
-    if(liveMap&&liveTileLayer){
-      liveTileLayer.setUrl(outdoorMode?TILE_DARK:TILE_LIGHT);
-    }
-    if(summaryMap&&summaryTileLayer){
-      summaryTileLayer.setUrl(outdoorMode?TILE_DARK:TILE_LIGHT);
-    }
-  }
+  function updateMapTileThemes(){}
 
   function clearLiveMapRoute(){
     if(liveRouteLayer) liveRouteLayer.clearLayers();
@@ -1321,7 +1317,7 @@
         if(!summaryModal.classList.contains('open')||sumRouteMode!=='map') return;
         destroySummaryMap();
         summaryMap=L.map(summaryMapEl,{zoomControl:true,attributionControl:true});
-        summaryTileLayer=L.tileLayer(outdoorMode?TILE_DARK:TILE_LIGHT,{attribution:TILE_ATTR,maxZoom:19}).addTo(summaryMap);
+        summaryTileLayer=L.tileLayer(TILE_URL,{attribution:TILE_ATTR,maxZoom:19}).addTo(summaryMap);
         summaryRouteLayer=L.layerGroup().addTo(summaryMap);
         const segs=buildRouteSegments(pts);
         for(const seg of segs){
